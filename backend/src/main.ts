@@ -1,9 +1,40 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { PrismaClientExceptionFilter } from './common/filters/prisma-client-exception.filter';
+import { ConfigService } from '@nestjs/config';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
+
+  // Cookie parser — cần thiết để đọc HttpOnly cookie từ request
+  app.use(cookieParser());
+
+  // CORS — cho phép frontend gửi cookie cross-origin
+  app.enableCors({
+    origin:
+      configService.get<string>('BACKEND_CORS_ORIGINS') ??
+      'http://localhost:5173', // Vite frontend dev server
+    credentials: true, // Bắt buộc để cookie được gửi kèm request
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
+
+  // Validation pipe toàn cục — áp dụng class-validator cho tất cả DTO
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // Loại bỏ field không khai báo trong DTO
+      forbidNonWhitelisted: true,
+      transform: true, // Tự động transform type (string → number, v.v.)
+    }),
+  );
+
+  // Đăng ký Prisma Client Exception Filter toàn cục
+  app.useGlobalFilters(new PrismaClientExceptionFilter());
 
   // Cấu hình Swagger
   const config = new DocumentBuilder()
@@ -11,11 +42,13 @@ async function bootstrap() {
     .setDescription('Tài liệu mô tả API cho hệ thống VDT-EduTranscript')
     .setVersion('1.0')
     .addBearerAuth()
+    .addCookieAuth('access_token')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = configService.get<number>('PORT') ?? 3000;
+  await app.listen(port);
 }
 void bootstrap();
