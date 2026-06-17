@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { User, LogOut, ChevronDown, Bell } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -20,26 +21,38 @@ import {
 import { Button } from "@/components/ui/button";
 
 export default function Header() {
-  // Mock dữ liệu giáo viên
-  const teacherInfo = {
-    name: "GV. Nguyễn Văn An",
-    email: "an.nv@school.edu.vn",
-    role: "Giáo viên Chủ nhiệm lớp 12A1",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces", // Đường dẫn ảnh thật chất lượng cao
-  };
+  const { user, logout } = useAuth();
 
-  const handleLogout = () => {
-    // Logic đăng xuất thực tế sẽ xử lý ở đây
-    console.log("Đăng xuất tài khoản");
-    window.location.href = "/login";
-  };
+  // Tạo thông tin hiển thị của user một cách tối ưu bằng useMemo
+  const userInfo = React.useMemo(() => {
+    if (!user) {
+      return {
+        name: "Đang tải...",
+        email: "email@school.edu.vn",
+        role: "Người dùng",
+        avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
+      };
+    }
+
+    let roleDisplay = "Người dùng";
+    if (user.role === "ADMIN") roleDisplay = "Quản trị viên";
+    else if (user.role === "TEACHER") roleDisplay = "Giáo viên";
+    else if (user.role === "STUDENT") roleDisplay = "Học sinh";
+
+    return {
+      name: user.full_name || user.username,
+      email: `${user.username}@school.edu.vn`,
+      role: roleDisplay,
+      avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
+    };
+  }, [user]);
 
   return (
     <header className="flex h-16 w-full items-center justify-between border-b border-border bg-card px-4 md:px-6">
       {/* Nút bật/tắt Sidebar bên trái */}
       <div className="flex items-center gap-3">
         <SidebarTrigger className="h-9 w-9 text-muted-foreground hover:bg-accent hover:text-accent-foreground" />
-        <div className="hidden h-4 w-[1px] bg-border sm:block" />
+        <div className="hidden h-4 w-px bg-border sm:block" />
         <span className="hidden font-medium text-xs text-muted-foreground sm:inline-block">
           Hệ thống Quản lý Sổ điểm Điện tử EduTranscript
         </span>
@@ -57,23 +70,23 @@ export default function Header() {
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-destructive" />
         </Button>
 
-        <div className="h-6 w-[1px] bg-border" />
+        <div className="h-6 w-px bg-border" />
 
         {/* Dropdown Profile của Giáo viên */}
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full p-1 transition-all duration-200 hover:bg-accent focus:outline-none cursor-pointer">
             <Avatar className="h-8 w-8 border border-border">
-              <AvatarImage src={teacherInfo.avatarUrl} alt={teacherInfo.name} />
+              <AvatarImage src={userInfo.avatarUrl} alt={userInfo.name} />
               <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-                AN
+                {userInfo.name.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div className="hidden flex-col items-start text-left sm:flex">
               <span className="font-semibold text-xs text-foreground leading-none">
-                {teacherInfo.name}
+                {userInfo.name}
               </span>
               <span className="mt-0.5 text-[10px] text-muted-foreground leading-none">
-                {teacherInfo.role}
+                {userInfo.role}
               </span>
             </div>
             <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
@@ -82,8 +95,8 @@ export default function Header() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2 py-1.5 text-xs">
                 <div className="flex flex-col">
-                  <span className="font-bold text-foreground">{teacherInfo.name}</span>
-                  <span className="text-[10px] text-muted-foreground font-normal mt-0.5">{teacherInfo.email}</span>
+                  <span className="font-bold text-foreground">{userInfo.name}</span>
+                  <span className="text-[10px] text-muted-foreground font-normal mt-0.5">{userInfo.email}</span>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
@@ -94,7 +107,7 @@ export default function Header() {
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border my-1" />
             <DropdownMenuItem
-              onClick={handleLogout}
+              onClick={logout}
               className="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
             >
               <LogOut className="h-4 w-4" />

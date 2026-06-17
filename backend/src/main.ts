@@ -11,6 +11,10 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  // Set global API prefix
+  const apiV1Str = configService.get<string>('API_V1_STR') ?? '/api/v1';
+  app.setGlobalPrefix(apiV1Str);
+
   // Cookie parser — cần thiết để đọc HttpOnly cookie từ request
   app.use(cookieParser());
 

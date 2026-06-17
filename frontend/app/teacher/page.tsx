@@ -17,9 +17,12 @@ import {
   ArrowRight,
   Download
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function TeacherPage() {
   const [activeTab, setActiveTab] = React.useState<TeacherTabId>("dashboard");
+
+  const { user } = useAuth();
 
   // Mock dữ liệu cho Sổ điểm
   const mockGrades = [
@@ -53,7 +56,7 @@ export default function TeacherPage() {
           <div className="space-y-6">
             {/* Header Chào mừng */}
             <div>
-              <h1 className="text-xl font-bold text-foreground">Chào mừng trở lại, Thầy Nguyễn Văn An</h1>
+              <h1 className="text-xl font-bold text-foreground">Chào mừng trở lại, {user?.full_name}</h1>
               <p className="text-xs text-muted-foreground mt-1">Dưới đây là tổng quan nhanh hoạt động giảng dạy của bạn hôm nay.</p>
             </div>
 

@@ -1,18 +1,15 @@
 import { z } from "zod";
 
-// Schema đăng nhập - Phù hợp cho cả Giáo viên, Học sinh, Phụ huynh, Admin
+// Schema đăng nhập
 export const loginSchema = z.object({
   username: z
     .string()
-    .min(1, "Tên tài khoản hoặc mã số là bắt buộc")
-    .min(3, "Tên tài khoản tối thiểu 3 ký tự"),
+    .min(1, "Tên đăng nhập là bắt buộc")
+    .min(3, "Tên đăng nhập tối thiểu 3 ký tự"),
   password: z
     .string()
     .min(1, "Mật khẩu là bắt buộc")
     .min(6, "Mật khẩu tối thiểu 6 ký tự"),
-  role: z.enum(["admin", "teacher", "student", "parent"], {
-    message: "Vui lòng chọn vai trò hợp lệ",
-  }),
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;

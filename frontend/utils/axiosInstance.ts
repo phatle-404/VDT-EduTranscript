@@ -42,14 +42,14 @@ axiosInstance.interceptors.response.use(
 
         // Tránh chuyển hướng lặp vô tận nếu đang ở các trang công khai
         const isPublicRoute = [
-          "/login",
+          "/auth/login",
           "/forgot-password",
           "/"
         ].some((route) => currentPath.includes(route));
 
         if (!isPublicRoute) {
           const currentPathWithSearch = window.location.pathname + window.location.search;
-          window.location.href = `/login?redirect=${encodeURIComponent(currentPathWithSearch)}`;
+          window.location.href = `/auth/login?redirect=${encodeURIComponent(currentPathWithSearch)}`;
         }
       }
     }
