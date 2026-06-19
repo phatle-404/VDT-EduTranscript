@@ -1,6 +1,7 @@
 import axiosInstance from "@/utils/axiosInstance";
 import { API_ROUTES } from "@/constants/route";
-import { LoginRequest, LoginResponse } from "@/types/auth";
+import { LoginRequest, LoginResponse } from "@/types";
+
 
 export const authService = {
   login: async (data: LoginRequest): Promise<LoginResponse> => {

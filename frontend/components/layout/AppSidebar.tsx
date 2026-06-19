@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
-  FileCheck2,
   FileSpreadsheet,
 } from "lucide-react";
 import {
@@ -19,40 +20,54 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-// Định nghĩa các Tab cho Giáo viên
+// Định nghĩa các Tab cho Giáo viên với href tương ứng
 export const TEACHER_TABS = [
   {
     id: "dashboard",
     name: "Tổng quan",
     icon: LayoutDashboard,
+    href: "/teacher",
+    exact: true, // Chỉ active khi pathname === href chính xác
   },
   {
-    id: "students",
-    name: "Hồ sơ học sinh",
+    id: "manage-class",
+    name: "Sổ chủ nhiệm",
     icon: Users,
-  },
-  {
-    id: "approvals",
-    name: "Phê duyệt",
-    icon: FileCheck2,
+    href: "/teacher/teacher-book",
+    exact: false,
   },
   {
     id: "gradebook",
     name: "Sổ điểm",
     icon: FileSpreadsheet,
+    href: "/teacher/gradebook",
+    exact: false,
   },
 ] as const;
 
-export type TeacherTabId = typeof TEACHER_TABS[number]["id"];
+export type TeacherTabId = (typeof TEACHER_TABS)[number]["id"];
 
-interface AppSidebarProps {
-  activeTab: TeacherTabId;
-  setActiveTab: (tab: TeacherTabId) => void;
-}
-
-export default function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
+export default function AppSidebar() {
   const { state } = useSidebar();
+  const pathname = usePathname();
   const isCollapsed = state === "collapsed";
+
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      if (active) setMounted(true);
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const isActive = (href: string, exact: boolean) => {
+    if (exact) return pathname === href;
+    return pathname.startsWith(href);
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border bg-card">
@@ -88,22 +103,29 @@ export default function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps)
         <SidebarMenu className="gap-1.5">
           {TEACHER_TABS.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+            const active = isActive(tab.href, tab.exact);
 
             return (
               <SidebarMenuItem key={tab.id}>
                 <SidebarMenuButton
-                  tooltip={tab.name}
-                  onClick={() => setActiveTab(tab.id)}
+                  tooltip={mounted ? tab.name : undefined}
+                  render={<Link href={tab.href} />}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-[4px] px-3 py-2.5 transition-all duration-200 font-medium text-sm",
-                    isActive
+                    active
                       ? "bg-primary text-primary-foreground hover:bg-primary/95"
                       : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                   )}
                 >
-                  <Icon className={cn("h-[18px] w-[18px] shrink-0", isActive ? "text-primary-foreground" : "text-muted-foreground")} />
-                  {!isCollapsed && <span className="truncate">{tab.name}</span>}
+                  <Icon
+                    className={cn(
+                      "h-[18px] w-[18px] shrink-0",
+                      active ? "text-primary-foreground" : "text-muted-foreground"
+                    )}
+                  />
+                  {!isCollapsed && (
+                    <span className="truncate">{tab.name}</span>
+                  )}
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );

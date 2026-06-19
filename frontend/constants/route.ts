@@ -7,6 +7,9 @@ export const API_ROUTES = {
   USERS: {
     ME: "/users/me",
   },
+  TEACHER_BOOK: {
+    HOMEROOM_CLASS: "/teacher-book/homeroom-class",
+  }
 } as const;
 
 export const APP_ROUTES = {

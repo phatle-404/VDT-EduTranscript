@@ -1,6 +1,7 @@
 import axiosInstance from "@/utils/axiosInstance";
 import { API_ROUTES } from "@/constants/route";
-import { UserProfileResponse } from "@/types/user";
+import { UserProfileResponse } from "@/types";
+
 
 export const userService = {
   getCurrentUser: async (): Promise<UserProfileResponse> => {

@@ -1,17 +1,6 @@
 import { Role } from "@/enums/role";
-
-export enum Gender {
-  MALE = "MALE",
-  FEMALE = "FEMALE",
-  OTHER = "OTHER",
-}
-
-export enum StudentStatus {
-  ACTIVE = "ACTIVE",
-  TRANSFERRED_OUT = "TRANSFERRED_OUT",
-  DROPPED = "DROPPED",
-  GRADUATED = "GRADUATED",
-}
+import { Gender } from "@/enums/gender";
+import { StudentStatus } from "@/enums/student-status";
 
 export interface Address {
   id: number;

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { UserRepository } from '../repositories/user.repository';
 import { UserResponseDto } from '../dtos/user.dto';
@@ -10,6 +11,8 @@ import { decrypt } from '../common/utils/crypto.util';
 
 @Injectable()
 export class UserService {
+  private readonly logger = new Logger(UserService.name);
+
   constructor(private userRepository: UserRepository) {}
 
   /**
@@ -17,25 +20,41 @@ export class UserService {
    * Trả về kết quả dưới dạng UserResponseDto chuẩn hóa theo vai trò.
    */
   async getCurrentUser(userId: number): Promise<UserResponseDto> {
+    this.logger.log(
+      `[AUDIT] getCurrentUser: Bắt đầu lấy thông tin người dùng ID: ${userId}`,
+    );
+
     // Ủy quyền cho UserRepository tương tác với Database
     const user = await this.userRepository.findByUserId(userId);
 
     if (!user) {
+      this.logger.warn(
+        `[AUDIT] getCurrentUser thất bại: Không tìm thấy tài khoản người dùng ID: ${userId}`,
+      );
       throw new NotFoundException('Không tìm thấy tài khoản người dùng');
     }
 
     if (!user.is_active) {
+      this.logger.warn(
+        `[AUDIT] getCurrentUser thất bại: Tài khoản đã bị khóa hoặc ngừng hoạt động cho ID: ${userId}`,
+      );
       throw new ForbiddenException('Tài khoản đã bị khóa hoặc ngừng hoạt động');
     }
 
     // 3. Kiểm tra tính toàn vẹn dữ liệu của hồ sơ đi kèm (500 Internal Server Error)
     if (user.role === 'STUDENT' && !user.student) {
+      this.logger.error(
+        `[AUDIT] [LỖI HỆ THỐNG] Tài khoản ID ${userId} có vai trò STUDENT nhưng không có hồ sơ student đi kèm`,
+      );
       throw new InternalServerErrorException(
         'Tài khoản có vai trò Học sinh nhưng hồ sơ học sinh chưa được khởi tạo',
       );
     }
 
     if (user.role === 'TEACHER' && !user.teacher) {
+      this.logger.error(
+        `[AUDIT] [LỖI HỆ THỐNG] Tài khoản ID ${userId} có vai trò TEACHER nhưng không có hồ sơ teacher đi kèm`,
+      );
       throw new InternalServerErrorException(
         'Tài khoản có vai trò Giáo viên nhưng hồ sơ giáo viên chưa được khởi tạo',
       );
@@ -44,6 +63,10 @@ export class UserService {
     // Bảo mật: Loại bỏ password_hash trước khi trả về cho client hiển thị UI
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password_hash, ...rawUser } = user;
+
+    this.logger.log(
+      `[AUDIT] getCurrentUser thành công: Người dùng ID ${userId} (role: ${rawUser.role})`,
+    );
 
     // Định hình cấu trúc dữ liệu trả về tùy theo vai trò (Role-based response shaping)
     if (rawUser.role === 'STUDENT' && rawUser.student) {

@@ -2,19 +2,22 @@ import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { getTokenExpiry, JwtPayload } from '../common/utils/jwt.util';
-import { BlacklistService } from './blacklist.service';
+import { BlacklistRepository } from '../repositories/blacklist.repository';
 import { LoginDto } from '../dtos/login.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly blacklistService: BlacklistService,
+    private readonly blacklistRepository: BlacklistRepository,
     private readonly jwtService: JwtService,
   ) {}
 
@@ -26,15 +29,25 @@ export class AuthService {
     accessToken: string;
     user: { id: number; username: string; role: string };
   }> {
+    this.logger.log(
+      `[AUDIT] Đăng nhập: Bắt đầu xác thực cho tài khoản: ${dto.username}`,
+    );
+
     const user = await this.prisma.user.findUnique({
       where: { username: dto.username },
     });
 
     if (!user) {
+      this.logger.warn(
+        `[AUDIT] Đăng nhập thất bại: Không tìm thấy tài khoản username: ${dto.username}`,
+      );
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
     }
 
     if (!user.is_active) {
+      this.logger.warn(
+        `[AUDIT] Đăng nhập thất bại: Tài khoản đã bị khóa cho username: ${dto.username}`,
+      );
       throw new ForbiddenException('Tài khoản đã bị vô hiệu hoá');
     }
 
@@ -44,10 +57,17 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
+      this.logger.warn(
+        `[AUDIT] Đăng nhập thất bại: Mật khẩu không chính xác cho username: ${dto.username}`,
+      );
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
     }
 
     const accessToken = this.jwtService.sign({ sub: user.id, role: user.role });
+
+    this.logger.log(
+      `[AUDIT] Đăng nhập thành công: User ID ${user.id} (username: ${user.username}, role: ${user.role})`,
+    );
 
     return {
       accessToken,
@@ -60,7 +80,11 @@ export class AuthService {
    */
   async logout(token: string): Promise<void> {
     const expiresAt = getTokenExpiry(token);
-    await this.blacklistService.add(token, expiresAt);
+    this.logger.log(`[AUDIT] Đăng xuất: Bắt đầu vô hiệu hóa token`);
+    await this.blacklistRepository.add(token, expiresAt);
+    this.logger.log(
+      `[AUDIT] Đăng xuất thành công: Token đã được thêm vào danh sách đen`,
+    );
   }
 
   /**
@@ -74,8 +98,11 @@ export class AuthService {
     try {
       const payload = this.jwtService.verify<JwtPayload>(token);
 
-      const isBlacklisted = await this.blacklistService.isBlacklisted(token);
+      const isBlacklisted = await this.blacklistRepository.isBlacklisted(token);
       if (isBlacklisted) {
+        this.logger.warn(
+          `[AUDIT] Xác thực token thất bại: Token nằm trong danh sách đen`,
+        );
         throw new UnauthorizedException('Token đã bị thu hồi');
       }
 
@@ -85,9 +112,15 @@ export class AuthService {
       });
 
       if (!user?.is_active) {
+        this.logger.warn(
+          `[AUDIT] Xác thực token thất bại: Tài khoản người dùng ID ${payload.sub} không hoạt động`,
+        );
         throw new ForbiddenException('Tài khoản không hoạt động');
       }
 
+      this.logger.debug(
+        `[AUDIT] Xác thực token thành công cho user ID ${payload.sub} (role: ${payload.role})`,
+      );
       return payload;
     } catch (error) {
       if (
@@ -97,8 +130,10 @@ export class AuthService {
         throw error;
       }
       if (error instanceof Error && error.name === 'TokenExpiredError') {
+        this.logger.warn(`[AUDIT] Xác thực token thất bại: Token đã hết hạn`);
         throw new UnauthorizedException('Token đã hết hạn');
       }
+      this.logger.warn(`[AUDIT] Xác thực token thất bại: Token không hợp lệ`);
       throw new UnauthorizedException('Token không hợp lệ');
     }
   }
