@@ -1,0 +1,123 @@
+import { Controller, Get, Res, Logger, Query } from '@nestjs/common';
+import type { Response } from 'express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
+import { Gender, ClassStudentStatus, StudentStatus } from '@prisma/client';
+import { TeacherBookService } from '../services/teacher-book.service';
+import {
+  HomeroomClassResponseDto,
+  GetStudentsQueryDto,
+  GetStudentsResponseDto,
+} from '../dtos/teacher-book.dto';
+import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../common/utils/jwt.util';
+import { UserRole } from '../common/enums/index.enum';
+
+@ApiTags('teacher-book')
+@Controller('teacher-book')
+export class TeacherBookController {
+  private readonly logger = new Logger(TeacherBookController.name);
+
+  constructor(private readonly teacherBookService: TeacherBookService) {}
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Get('homeroom-class')
+  @ApiOperation({ summary: 'Lấy thông tin lớp chủ nhiệm hiện tại của GVCN' })
+  @ApiResponse({
+    status: 200,
+    type: HomeroomClassResponseDto,
+    description: 'Lấy thông tin lớp chủ nhiệm hiện tại thành công',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ giáo viên hoặc chưa phân công lớp',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Dữ liệu không nhất quán: nhiều lớp chủ nhiệm đang hoạt động',
+  })
+  async getHomeroomClass(
+    @CurrentUser() user: JwtPayload,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<HomeroomClassResponseDto> {
+    this.logger.log(
+      `[AUDIT] User ${user.sub} (role: ${user.role}) đang yêu cầu lớp chủ nhiệm`,
+    );
+
+    const result = await this.teacherBookService.getHomeroomClass(user.sub);
+
+    // Versioning: Set Last-Modified header using the effective_date of the homeroom assignment
+    const lastModified = result.effective_date
+      ? new Date(result.effective_date)
+      : new Date();
+    res.setHeader('Last-Modified', lastModified.toUTCString());
+
+    // Caching: Set Cache-Control header (private cache, 5 minutes, revalidate)
+    res.setHeader('Cache-Control', 'private, max-age=300, must-revalidate');
+
+    this.logger.log(
+      `[AUDIT] Trả về lớp chủ nhiệm class_id=${result.class_id} cho giáo viên teacher_id=${result.teacher_id} (Last-Modified: ${lastModified.toUTCString()})`,
+    );
+
+    return result;
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Get('students')
+  @ApiOperation({ summary: 'Lấy danh sách học sinh lớp chủ nhiệm hiện tại' })
+  @ApiQuery({ name: 'page_no', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'page_size', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'gender', required: false, enum: Gender })
+  @ApiQuery({
+    name: 'class_student_status',
+    required: false,
+    enum: ClassStudentStatus,
+  })
+  @ApiQuery({ name: 'student_status', required: false, enum: StudentStatus })
+  @ApiQuery({
+    name: 'sort_by',
+    required: false,
+    enum: ['student_code', 'full_name'],
+  })
+  @ApiQuery({ name: 'sort_dir', required: false, enum: ['asc', 'desc'] })
+  @ApiResponse({
+    status: 200,
+    type: GetStudentsResponseDto,
+    description: 'Trả danh sách học sinh kèm pagination meta',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Query params không hợp lệ hoặc page_no vượt giới hạn',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản giáo viên bị vô hiệu hoá hoặc sai role',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy giáo viên hoặc chưa có lớp chủ nhiệm',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Dữ liệu không nhất quán: nhiều lớp đang active',
+  })
+  @ApiResponse({ status: 500, description: 'Lỗi hệ thống' })
+  async getStudents(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: GetStudentsQueryDto,
+  ): Promise<GetStudentsResponseDto> {
+    this.logger.log(
+      `[AUDIT] User ${user.sub} (role: ${user.role}) đang yêu cầu danh sách học sinh lớp chủ nhiệm`,
+    );
+    return this.teacherBookService.getStudents(user.sub, query);
+  }
+}

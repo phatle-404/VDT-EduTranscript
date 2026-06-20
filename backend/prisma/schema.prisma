@@ -1,12 +1,373 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+model User {
+  id                           Int                  @id @default(autoincrement())
+  username                     String               @unique
+  password_hash                String
+  full_name                    String?
+  role                         UserRole
+  is_active                    Boolean              @default(true)
+  created_at                   DateTime             @default(now())
+  updated_at                   DateTime             @updatedAt
+  homeroom_assignments_created HomeroomAssignment[] @relation("HomeroomCreatedBy")
+  student                      Student?
+  subject_assignments_created  SubjectAssignment[]  @relation("SubjectCreatedBy")
+  teacher                      Teacher?
+
+  @@map("Users")
+}
+
+model Student {
+  id             Int                  @id @default(autoincrement())
+  user_id        Int?                 @unique
+  student_code   String               @unique
+  full_name      String
+  phone          String?
+  national_id    String?
+  gender         Gender
+  ethnicity      String?
+  status         StudentStatus
+  parent_name    String?
+  parent_phone   String?
+  image_url      String?
+  created_at     DateTime             @default(now())
+  updated_at     DateTime             @updatedAt
+  address_id     Int?                 @unique
+  class_students ClassStudent[]
+  student_grades StudentGrade[]
+  term_summaries StudentTermSummary[]
+  year_summaries StudentYearSummary[]
+  address        Address?             @relation(fields: [address_id], references: [id])
+  user           User?                @relation(fields: [user_id], references: [id])
+
+  @@map("Students")
+}
+
+model Teacher {
+  id                   Int                  @id @default(autoincrement())
+  user_id              Int                  @unique
+  teacher_code         String               @unique
+  full_name            String
+  phone                String?
+  national_id          String
+  gender               Gender
+  image_url            String?
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+  address_id           Int?                 @unique
+  homeroom_assignments HomeroomAssignment[]
+  score_proofs         ScoreProof[]
+  subject_assignments  SubjectAssignment[]
+  approved_gradebooks  SubjectGradebook[]   @relation("ApprovedByTeacher")
+  address              Address?             @relation(fields: [address_id], references: [id])
+  user                 User                 @relation(fields: [user_id], references: [id])
+
+  @@map("Teachers")
+}
+
+model Address {
+  id           Int         @id @default(autoincrement())
+  province     String
+  district     String
+  ward         String?
+  street       String?
+  address_type AddressType @default(PERMANENT)
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @updatedAt
+  student      Student?
+  teacher      Teacher?
+
+  @@map("Addresses")
+}
+
+model AcademicYear {
+  id             Int                  @id @default(autoincrement())
+  name           String               @unique
+  start_year     Int
+  end_year       Int
+  classes        Class[]
+  semesters      Semester[]
+  year_summaries StudentYearSummary[]
+
+  @@map("AcademicYears")
+}
+
+model Semester {
+  id                   Int                  @id @default(autoincrement())
+  academic_year_id     Int
+  name                 SemesterName
+  start_date           DateTime?
+  end_date             DateTime?
+  homeroom_assignments HomeroomAssignment[]
+  academic_year        AcademicYear         @relation(fields: [academic_year_id], references: [id])
+  term_summaries       StudentTermSummary[]
+  subject_assignments  SubjectAssignment[]
+
+  @@map("Semesters")
+}
+
+model Subject {
+  id                   Int                 @id @default(autoincrement())
+  subject_code         String              @unique
+  name                 String
+  evaluation_type      EvaluationType
+  frequent_score_count Int                 @default(0)
+  subject_type         SubjectType         @default(SECONDARY)
+  subject_assignments  SubjectAssignment[]
+
+  @@map("Subjects")
+}
+
+model Class {
+  id                   Int                  @id @default(autoincrement())
+  class_code           String               @unique
+  name                 String
+  grade_level          GradeLevel
+  academic_year_id     Int
+  class_students       ClassStudent[]
+  academic_year        AcademicYear         @relation(fields: [academic_year_id], references: [id])
+  homeroom_assignments HomeroomAssignment[]
+  term_summaries       StudentTermSummary[]
+  year_summaries       StudentYearSummary[]
+  subject_assignments  SubjectAssignment[]
+
+  @@map("Classes")
+}
+
+model ClassStudent {
+  id            Int                @id @default(autoincrement())
+  class_id      Int
+  student_id    Int
+  status        ClassStudentStatus @default(ACTIVE)
+  enrolled_date DateTime
+  end_date      DateTime?
+  class         Class              @relation(fields: [class_id], references: [id])
+  student       Student            @relation(fields: [student_id], references: [id])
+
+  @@map("ClassStudents")
+}
+
+model HomeroomAssignment {
+  id                 Int       @id @default(autoincrement())
+  teacher_id         Int
+  class_id           Int
+  semester_id        Int
+  created_by_user_id Int
+  effective_date     DateTime
+  end_date           DateTime?
+  class              Class     @relation(fields: [class_id], references: [id])
+  created_by         User      @relation("HomeroomCreatedBy", fields: [created_by_user_id], references: [id])
+  semester           Semester  @relation(fields: [semester_id], references: [id])
+  teacher            Teacher   @relation(fields: [teacher_id], references: [id])
+
+  @@map("HomeroomAssignments")
+}
+
+model SubjectAssignment {
+  id                 Int                @id @default(autoincrement())
+  teacher_id         Int
+  subject_id         Int
+  class_id           Int
+  semester_id        Int
+  created_by_user_id Int
+  class              Class              @relation(fields: [class_id], references: [id])
+  created_by         User               @relation("SubjectCreatedBy", fields: [created_by_user_id], references: [id])
+  semester           Semester           @relation(fields: [semester_id], references: [id])
+  subject            Subject            @relation(fields: [subject_id], references: [id])
+  teacher            Teacher            @relation(fields: [teacher_id], references: [id])
+  gradebooks         SubjectGradebook[]
+
+  @@map("SubjectAssignments")
+}
+
+model SubjectGradebook {
+  id                     Int               @id @default(autoincrement())
+  subject_assignment_id  Int
+  approved_by_teacher_id Int?
+  status                 GradebookStatus   @default(DRAFT)
+  rejection_note         String?
+  submitted_at           DateTime?
+  approved_at            DateTime?
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+  student_grades         StudentGrade[]
+  approved_by_teacher    Teacher?          @relation("ApprovedByTeacher", fields: [approved_by_teacher_id], references: [id], onDelete: Restrict)
+  subject_assignment     SubjectAssignment @relation(fields: [subject_assignment_id], references: [id])
+
+  @@map("SubjectGradebooks")
+}
+
+model StudentGrade {
+  id              Int              @id @default(autoincrement())
+  gradebook_id    Int
+  student_id      Int
+  score_midterm   Float?
+  score_final     Float?
+  remark_result   RemarkResult?
+  average_score   Float?
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+  frequent_scores FrequentScore[]
+  score_proofs    ScoreProof[]
+  gradebook       SubjectGradebook @relation(fields: [gradebook_id], references: [id])
+  student         Student          @relation(fields: [student_id], references: [id])
+
+  @@map("StudentGrades")
+}
+
+model FrequentScore {
+  id               Int          @id @default(autoincrement())
+  student_grade_id Int
+  score_index      Int
+  score_value      Float?
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+  student_grade    StudentGrade @relation(fields: [student_grade_id], references: [id])
+  score_proofs     ScoreProof[]
+
+  @@map("FrequentScores")
+}
+
+model ScoreProof {
+  id                     Int            @id @default(autoincrement())
+  student_grade_id       Int?
+  frequent_score_id      Int?
+  proof_type             ProofType
+  file_url               String
+  file_type              FileType
+  uploaded_by_teacher_id Int
+  uploaded_at            DateTime       @default(now())
+  frequent_score         FrequentScore? @relation(fields: [frequent_score_id], references: [id], onDelete: Restrict)
+  student_grade          StudentGrade?  @relation(fields: [student_grade_id], references: [id], onDelete: Restrict)
+  uploaded_by_teacher    Teacher        @relation(fields: [uploaded_by_teacher_id], references: [id])
+
+  @@map("ScoreProofs")
+}
+
+model StudentTermSummary {
+  id            Int           @id @default(autoincrement())
+  student_id    Int
+  class_id      Int
+  semester_id   Int
+  total_average Float?
+  academic_rank AcademicRank?
+  computed_at   DateTime?
+  class         Class         @relation(fields: [class_id], references: [id])
+  semester      Semester      @relation(fields: [semester_id], references: [id])
+  student       Student       @relation(fields: [student_id], references: [id])
+
+  @@map("StudentTermSummaries")
+}
+
+model StudentYearSummary {
+  id               Int           @id @default(autoincrement())
+  student_id       Int
+  class_id         Int
+  academic_year_id Int
+  year_average     Float?
+  academic_rank    AcademicRank?
+  is_promoted      Boolean?
+  computed_at      DateTime?
+  academic_year    AcademicYear  @relation(fields: [academic_year_id], references: [id])
+  class            Class         @relation(fields: [class_id], references: [id])
+  student          Student       @relation(fields: [student_id], references: [id])
+
+  @@map("StudentYearSummaries")
+}
+
+model BlacklistToken {
+  id         Int      @id @default(autoincrement())
+  token      String   @unique
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  @@map("BlacklistTokens")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum StudentStatus {
+  ACTIVE
+  TRANSFERRED_OUT
+  DROPPED
+  GRADUATED
+}
+
+enum SemesterName {
+  SEMESTER_1
+  SEMESTER_2
+}
+
+enum EvaluationType {
+  SCORE
+  REMARK
+}
+
+enum SubjectType {
+  CORE
+  SECONDARY
+}
+
+enum GradeLevel {
+  GRADE_10
+  GRADE_11
+  GRADE_12
+}
+
+enum ClassStudentStatus {
+  ACTIVE
+  TRANSFERRED
+  WITHDRAWN
+}
+
+enum GradebookStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RemarkResult {
+  PASS
+  FAIL
+}
+
+enum ProofType {
+  FREQUENT
+  MIDTERM
+  FINAL
+}
+
+enum FileType {
+  IMAGE
+  PDF
+}
+
+enum AcademicRank {
+  EXCELLENT
+  GOOD
+  FAIR
+  PASS
+  FAIL
+}
+
+enum AddressType {
+  PERMANENT
+  TEMPORARY
 }
