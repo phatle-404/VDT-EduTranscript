@@ -9,6 +9,7 @@ export const API_ROUTES = {
   },
   TEACHER_BOOK: {
     HOMEROOM_CLASS: "/teacher-book/homeroom-class",
+    STUDENTS: "/teacher-book/students",
   }
 } as const;
 

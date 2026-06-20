@@ -1,8 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { GradeLevel, SemesterName } from '@prisma/client';
-import { IsInt, IsString, IsEnum, IsDate, IsOptional } from 'class-validator';
+import {
+  GradeLevel,
+  SemesterName,
+  ClassStudentStatus,
+  Gender,
+} from '@prisma/client';
+import {
+  IsInt,
+  IsString,
+  IsEnum,
+  IsDate,
+  IsOptional,
+  IsIn,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 
-export class HomeroomClassDto {
+export class HomeroomClassResponseDto {
   @ApiProperty({ example: 12 })
   @IsInt()
   homeroom_assignment_id: number;
@@ -51,4 +67,129 @@ export class HomeroomClassDto {
   @IsDate()
   @IsOptional()
   end_date: Date | null;
+}
+
+export class GetStudentsQueryDto {
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page_no?: number = 1;
+
+  @ApiPropertyOptional({ default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  page_size?: number = 10;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @Transform(({ value }: { value: unknown }) => {
+    return typeof value === 'string' ? value.trim() : value;
+  })
+  search?: string;
+
+  @ApiPropertyOptional({ enum: Gender })
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
+  @ApiPropertyOptional({
+    enum: ClassStudentStatus,
+    default: ClassStudentStatus.ACTIVE,
+  })
+  @IsOptional()
+  @IsEnum(ClassStudentStatus)
+  class_student_status?: ClassStudentStatus;
+
+  @ApiPropertyOptional({
+    enum: ['student_code', 'full_name'],
+    default: 'full_name',
+  })
+  @IsOptional()
+  @IsIn(['student_code', 'full_name'])
+  sort_by?: 'student_code' | 'full_name' = 'full_name';
+
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    default: 'asc',
+  })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sort_dir?: 'asc' | 'desc' = 'asc';
+}
+
+export class StudentInClassResponseDto {
+  @ApiProperty()
+  class_student_id: number;
+
+  @ApiProperty()
+  student_id: number;
+
+  @ApiProperty()
+  student_code: string;
+
+  @ApiProperty()
+  full_name: string;
+
+  @ApiProperty({ enum: Gender })
+  gender: Gender;
+
+  @ApiPropertyOptional()
+  ethnicity?: string | null;
+
+  @ApiProperty({ enum: ClassStudentStatus })
+  class_student_status: ClassStudentStatus;
+
+  @ApiPropertyOptional()
+  parent_name?: string | null;
+
+  @ApiPropertyOptional({ example: '090***5678' })
+  parent_phone?: string | null;
+
+  @ApiPropertyOptional()
+  image_url?: string | null;
+
+  @ApiProperty()
+  enrolled_date: Date;
+
+  @ApiPropertyOptional()
+  end_date?: Date | null;
+}
+
+export class GetStudentsResponseDto {
+  @ApiProperty({ example: 5 })
+  class_id: number;
+
+  @ApiProperty({ example: '12A1' })
+  class_name: string;
+
+  @ApiProperty({ example: 1 })
+  page_no: number;
+
+  @ApiProperty({ example: 10 })
+  page_size: number;
+
+  @ApiProperty({ example: 15 })
+  total: number;
+
+  @ApiProperty({ example: 2 })
+  total_pages: number;
+
+  @ApiProperty({ example: 12 })
+  count_active: number;
+
+  @ApiProperty({ example: 2 })
+  count_transferred: number;
+
+  @ApiProperty({ example: 1 })
+  count_withdrawn: number;
+
+  @ApiProperty({ type: [StudentInClassResponseDto] })
+  students: StudentInClassResponseDto[];
 }
