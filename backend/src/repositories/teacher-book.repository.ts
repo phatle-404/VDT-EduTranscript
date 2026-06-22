@@ -6,6 +6,7 @@ import {
   Prisma,
   ClassStudentStatus,
   Gender,
+  Ethnicity,
 } from '@prisma/client';
 import { GetStudentsQueryDto } from '../dtos/teacher-book.dto';
 
@@ -43,7 +44,8 @@ export interface ClassStudentRow {
     student_code: string;
     full_name: string;
     gender: Gender;
-    ethnicity: string | null;
+    date_of_birth: Date | null;
+    ethnicity: Ethnicity | null;
     parent_name: string | null;
     parent_phone: string | null;
     image_url: string | null;
@@ -132,6 +134,7 @@ export class TeacherBookRepository {
       query.class_student_status ?? ClassStudentStatus.ACTIVE;
 
     const studentFilter: Prisma.StudentWhereInput = {
+      deleted_at: null,
       ...(query.gender && { gender: query.gender }),
       ...(query.search && {
         OR: [
@@ -178,6 +181,7 @@ export class TeacherBookRepository {
               student_code: true,
               full_name: true,
               gender: true,
+              date_of_birth: true,
               ethnicity: true,
               parent_name: true,
               parent_phone: true,
@@ -216,5 +220,71 @@ export class TeacherBookRepository {
       count_transferred,
       count_withdrawn,
     };
+  }
+
+  /**
+   * Tìm kiếm học sinh chưa xoá bằng national_id_hash
+   */
+  async findStudentByNationalId(
+    nationalIdHash: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.student.findFirst({
+      where: { national_id_hash: nationalIdHash, deleted_at: null },
+    });
+  }
+
+  /**
+   * Khoá bản ghi lớp học bằng SQL Raw FOR UPDATE để chống race condition
+   */
+  async lockClassById(classId: number, tx: Prisma.TransactionClient) {
+    await tx.$executeRaw`SELECT * FROM "Classes" WHERE id = ${classId} FOR UPDATE`;
+  }
+
+  /**
+   * Tìm mã học sinh cuối cùng bắt đầu bằng prefix đã cho
+   */
+  async findLastStudentCodeByPrefix(
+    prefix: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const records = await tx.student.findMany({
+      where: { student_code: { startsWith: prefix } },
+      select: { student_code: true },
+      orderBy: { student_code: 'desc' },
+      take: 1,
+    });
+    return records.length > 0 ? records[0].student_code : null;
+  }
+
+  /**
+   * Tạo bản ghi Địa chỉ mới
+   */
+  async createAddress(
+    data: Prisma.AddressCreateInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.address.create({ data });
+  }
+
+  /**
+   * Tạo hồ sơ Học sinh mới
+   */
+  async createStudent(
+    data: Prisma.StudentUncheckedCreateInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.student.create({ data });
+  }
+
+  /**
+   * Tạo liên kết Học sinh - Lớp học mới
+   */
+  async createClassStudent(
+    data: Prisma.ClassStudentUncheckedCreateInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.classStudent.create({ data });
   }
 }

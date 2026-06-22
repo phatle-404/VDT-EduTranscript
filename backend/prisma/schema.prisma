@@ -15,6 +15,7 @@ model User {
   is_active                    Boolean              @default(true)
   created_at                   DateTime             @default(now())
   updated_at                   DateTime             @updatedAt
+  deleted_at                   DateTime?
   homeroom_assignments_created HomeroomAssignment[] @relation("HomeroomCreatedBy")
   student                      Student?
   subject_assignments_created  SubjectAssignment[]  @relation("SubjectCreatedBy")
@@ -31,14 +32,19 @@ model Student {
   phone          String?
   national_id    String?
   gender         Gender
-  ethnicity      String?
+  ethnicity      Ethnicity?
   status         StudentStatus
   parent_name    String?
   parent_phone   String?
   image_url      String?
-  created_at     DateTime             @default(now())
-  updated_at     DateTime             @updatedAt
-  address_id     Int?                 @unique
+  date_of_birth     DateTime?
+  created_at        DateTime             @default(now())
+  updated_at        DateTime             @updatedAt
+  deleted_at        DateTime?
+  national_id_hash  String?
+  phone_hash        String?
+  parent_phone_hash String?
+  address_id        Int?                 @unique
   class_students ClassStudent[]
   student_grades StudentGrade[]
   term_summaries StudentTermSummary[]
@@ -58,8 +64,12 @@ model Teacher {
   national_id          String
   gender               Gender
   image_url            String?
+  date_of_birth        DateTime?
   created_at           DateTime             @default(now())
   updated_at           DateTime             @updatedAt
+  deleted_at           DateTime?
+  national_id_hash     String?
+  phone_hash           String?
   address_id           Int?                 @unique
   homeroom_assignments HomeroomAssignment[]
   score_proofs         ScoreProof[]
@@ -299,7 +309,6 @@ enum UserRole {
 enum Gender {
   MALE
   FEMALE
-  OTHER
 }
 
 enum StudentStatus {
@@ -370,4 +379,62 @@ enum AcademicRank {
 enum AddressType {
   PERMANENT
   TEMPORARY
+}
+
+enum Ethnicity {
+  KINH
+  TAY
+  THAI
+  MUONG
+  KHMER
+  HMONG
+  NUNG
+  DAO
+  HOA
+  GIA_RAI
+  E_DE
+  BA_NA
+  XO_DANG
+  SAN_CHAY
+  CO_HO
+  SAN_DIU
+  CHAM
+  HRE
+  RA_GLAI
+  MNONG
+  XTIENG
+  BRU_VAN_KIEU
+  THO
+  KHO_MU
+  CO_TU
+  GIAY
+  GIE_TRIENG
+  TA_OI
+  MA
+  CO
+  CHO_RO
+  XINH_MUN
+  HA_NHI
+  CHU_RU
+  LAO
+  KHANG
+  LA_CHI
+  PHU_LA
+  LA_HU
+  LA_HA
+  PA_THEN
+  CHUT
+  LU
+  LO_LO
+  MANG
+  CO_LAO
+  BO_Y
+  CONG
+  NGAI
+  SI_LA
+  PU_PEO
+  RO_MAM
+  BRAU
+  O_DU
+  KHAC
 }

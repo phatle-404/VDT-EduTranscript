@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { PrismaService } from '../prisma/prisma.service';
+import { UserRepository } from '../repositories/user.repository';
 import { JwtService } from '@nestjs/jwt';
 import { getTokenExpiry, JwtPayload } from '../common/utils/jwt.util';
 import { BlacklistRepository } from '../repositories/blacklist.repository';
@@ -16,7 +16,7 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly userRepository: UserRepository,
     private readonly blacklistRepository: BlacklistRepository,
     private readonly jwtService: JwtService,
   ) {}
@@ -33,9 +33,7 @@ export class AuthService {
       `[AUDIT] Đăng nhập: Bắt đầu xác thực cho tài khoản: ${dto.username}`,
     );
 
-    const user = await this.prisma.user.findUnique({
-      where: { username: dto.username },
-    });
+    const user = await this.userRepository.findUserByUsername(dto.username);
 
     if (!user) {
       this.logger.warn(
@@ -106,10 +104,7 @@ export class AuthService {
         throw new UnauthorizedException('Token đã bị thu hồi');
       }
 
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: { is_active: true },
-      });
+      const user = await this.userRepository.findUserById(payload.sub);
 
       if (!user?.is_active) {
         this.logger.warn(

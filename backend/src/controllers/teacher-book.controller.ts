@@ -1,4 +1,13 @@
-import { Controller, Get, Res, Logger, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Headers,
+  Res,
+  Logger,
+  Query,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import {
   ApiTags,
@@ -13,6 +22,8 @@ import {
   HomeroomClassResponseDto,
   GetStudentsQueryDto,
   GetStudentsResponseDto,
+  CreateStudentDto,
+  CreateStudentResponseDto,
 } from '../dtos/teacher-book.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -119,5 +130,36 @@ export class TeacherBookController {
       `[AUDIT] User ${user.sub} (role: ${user.role}) đang yêu cầu danh sách học sinh lớp chủ nhiệm`,
     );
     return this.teacherBookService.getStudents(user.sub, query);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Post('students')
+  @ApiOperation({ summary: 'Thêm mới học sinh vào lớp chủ nhiệm hiện tại' })
+  @ApiResponse({
+    status: 201,
+    type: CreateStudentResponseDto,
+    description: 'Thêm học sinh thành công',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Lỗi xung đột (CCCD đã tồn tại, hoặc lỗi dữ liệu lớp chủ nhiệm)',
+  })
+  async addStudent(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateStudentDto,
+    @Headers('x-idempotency-key') idempotencyKey?: string,
+  ): Promise<CreateStudentResponseDto> {
+    this.logger.log(`[AUDIT] User ${user.sub} requested addStudent`);
+    return this.teacherBookService.addStudent(user.sub, dto, idempotencyKey);
   }
 }

@@ -70,7 +70,9 @@ import {
 } from "@/enums/class-student-statuses";
 import { cn } from "@/lib/utils";
 import { studentService } from "@/services";
-import { GetStudentsResponse } from "@/types";
+import { GetStudentsResponse, StudentInClass } from "@/types";
+import StudentDialog from "@/components/layout/StudentDialog";
+import { getEthnicityLabel } from "@/enums/ethnicity";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function getInitials(name: string): string {
@@ -153,17 +155,16 @@ export default function ManageStudentPage() {
 
   // UI Open Dialog states
   const [importOpen, setImportOpen] = React.useState(false);
-  const [addOpen, setAddOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
 
-  const [newStudent, setNewStudent] = React.useState({
-    student_code: "",
-    full_name: "",
-    gender: Gender.MALE,
-    ethnicity: "Kinh",
-    parent_name: "",
-    parent_phone: "",
+  const [studentDialogState, setStudentDialogState] = React.useState<{
+    isOpen: boolean;
+    mode: "add" | "view" | "edit";
+    student?: StudentInClass;
+  }>({
+    isOpen: false,
+    mode: "add",
   });
 
   // Debounce search query
@@ -308,23 +309,6 @@ export default function ManageStudentPage() {
     toast.success("Đã gửi yêu cầu xoá học sinh ra khỏi lớp chủ nhiệm.");
   };
 
-  const handleAddStudentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newStudent.student_code.trim() || !newStudent.full_name.trim()) {
-      toast.error("Vui lòng điền đầy đủ Mã học sinh và Họ tên!");
-      return;
-    }
-    setAddOpen(false);
-    setNewStudent({
-      student_code: "",
-      full_name: "",
-      gender: Gender.MALE,
-      ethnicity: "Kinh",
-      parent_name: "",
-      parent_phone: "",
-    });
-    toast.success(`Đã gửi yêu cầu thêm học sinh ${newStudent.full_name} vào lớp chủ nhiệm.`);
-  };
 
   // Nếu API bị lỗi và không ở trạng thái tải dữ liệu, hiển thị Error Screen
   if (errorMsg && !isLoading) {
@@ -374,7 +358,7 @@ export default function ManageStudentPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Card 1: Add Student Manually */}
             <div 
-              onClick={() => setAddOpen(true)}
+              onClick={() => setStudentDialogState({ isOpen: true, mode: "add" })}
               className="group cursor-pointer rounded-sm border border-border bg-card p-6 shadow-sm hover:border-primary/45 hover:shadow-md active:scale-[0.99] transition-all duration-300 flex flex-col justify-between space-y-6"
             >
               <div className="space-y-4">
@@ -457,7 +441,7 @@ export default function ManageStudentPage() {
             <Button
               variant="outline"
               className="h-9 rounded-sm border-border bg-card hover:bg-secondary hover:text-primary hover:border-primary/30 gap-1.5 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-sm"
-              onClick={() => setAddOpen(true)}
+              onClick={() => setStudentDialogState({ isOpen: true, mode: "add" })}
             >
               <UserPlus className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
               Thêm học sinh
@@ -638,6 +622,7 @@ export default function ManageStudentPage() {
                         </span>
                       </TableHead>
                       <TableHead className="w-24 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Giới tính</TableHead>
+                      <TableHead className="w-24 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Ngày sinh</TableHead>
                       <TableHead className="w-24 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Dân tộc</TableHead>
                       <TableHead className="w-56 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Thông tin Phụ huynh</TableHead>
                       <TableHead className="w-32 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Trạng thái lớp</TableHead>
@@ -651,7 +636,7 @@ export default function ManageStudentPage() {
                       ))
                     ) : studentsList.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={9} className="h-48 text-center bg-card">
+                        <TableCell colSpan={10} className="h-48 text-center bg-card">
                           <div className="flex flex-col items-center gap-2.5 text-muted-foreground py-6">
                             <Users className="h-10 w-10 text-muted-foreground/30" />
                             <p className="text-sm font-semibold">Không tìm thấy học sinh</p>
@@ -701,7 +686,8 @@ export default function ManageStudentPage() {
                               </div>
                             </TableCell>
                             <TableCell className="font-medium">{getGenderLabel(student.gender)}</TableCell>
-                            <TableCell className="font-medium">{student.ethnicity || "—"}</TableCell>
+                            <TableCell className="font-medium">{student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString("vi-VN") : "—"}</TableCell>
+                            <TableCell className="font-medium">{getEthnicityLabel(student.ethnicity) || "—"}</TableCell>
                             <TableCell className="py-2.5">
                               <p className="font-semibold text-foreground">{student.parent_name || "—"}</p>
                               <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{student.parent_phone || "—"}</p>
@@ -715,6 +701,7 @@ export default function ManageStudentPage() {
                                 size="icon"
                                 className="h-7 w-7 rounded-[4px] bg-secondary/80 hover:bg-primary hover:text-primary-foreground border border-border active:scale-[0.9] transition-all cursor-pointer shadow-sm"
                                 aria-label={`Xem hồ sơ ${student.full_name}`}
+                                onClick={() => setStudentDialogState({ isOpen: true, mode: "view", student })}
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </Button>
@@ -830,106 +817,15 @@ export default function ManageStudentPage() {
         </>
       )}
 
-      {/* ── Thêm Học Sinh Dialog ────────────────────────────── */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-md rounded-sm border-border bg-card">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-foreground">Thêm Học Sinh Mới</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground leading-normal">
-              Nhập các thông tin cơ bản để thêm học sinh mới vào danh sách lớp hiện tại.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleAddStudentSubmit} className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="add-student-code" className="text-[10px] font-bold text-muted-foreground uppercase">Mã học sinh <span className="text-destructive">*</span></label>
-                <Input
-                  id="add-student-code"
-                  placeholder="HS-2026-xxx"
-                  value={newStudent.student_code}
-                  onChange={(e) => setNewStudent(prev => ({ ...prev, student_code: e.target.value }))}
-                  className="h-8 text-xs rounded-sm border-border"
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="add-student-name" className="text-[10px] font-bold text-muted-foreground uppercase">Họ và tên <span className="text-destructive">*</span></label>
-                <Input
-                  id="add-student-name"
-                  placeholder="Nguyễn Văn A"
-                  value={newStudent.full_name}
-                  onChange={(e) => setNewStudent(prev => ({ ...prev, full_name: e.target.value }))}
-                  className="h-8 text-xs rounded-sm border-border"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-muted-foreground uppercase">Giới tính</label>
-                <Select
-                  value={newStudent.gender}
-                  onValueChange={(val) => setNewStudent(prev => ({ ...prev, gender: val as Gender }))}
-                >
-                  <SelectTrigger className="w-full rounded-sm border-border h-8 text-xs cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getAllGenders().map((g) => (
-                      <SelectItem key={g.value} value={g.value} className="text-xs">{g.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="add-student-ethnicity" className="text-[10px] font-bold text-muted-foreground uppercase">Dân tộc</label>
-                <Input
-                  id="add-student-ethnicity"
-                  value={newStudent.ethnicity}
-                  onChange={(e) => setNewStudent(prev => ({ ...prev, ethnicity: e.target.value }))}
-                  className="h-8 text-xs rounded-sm border-border"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="add-parent-name" className="text-[10px] font-bold text-muted-foreground uppercase">Họ tên Phụ huynh</label>
-                <Input
-                  id="add-parent-name"
-                  placeholder="Nguyễn Văn B"
-                  value={newStudent.parent_name}
-                  onChange={(e) => setNewStudent(prev => ({ ...prev, parent_name: e.target.value }))}
-                  className="h-8 text-xs rounded-sm border-border"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="add-parent-phone" className="text-[10px] font-bold text-muted-foreground uppercase">SĐT liên hệ</label>
-                <Input
-                  id="add-parent-phone"
-                  placeholder="09xxxxxxxx"
-                  value={newStudent.parent_phone}
-                  onChange={(e) => setNewStudent(prev => ({ ...prev, parent_phone: e.target.value }))}
-                  className="h-8 text-xs rounded-sm border-border"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2 gap-2 sm:gap-0">
-              <DialogClose render={
-                <Button type="button" variant="outline" className="rounded-sm text-xs font-bold border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer">
-                  Hủy bỏ
-                </Button>
-              } />
-              <Button type="submit" className="rounded-sm text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/95 active:scale-[0.98] transition-all cursor-pointer">
-                Lưu lại
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* ── Hộp thoại Học Sinh (Thêm, Xem, Sửa) ──────────────── */}
+      <StudentDialog
+        isOpen={studentDialogState.isOpen}
+        onOpenChange={(open) => setStudentDialogState((prev) => ({ ...prev, isOpen: open }))}
+        mode={studentDialogState.mode}
+        onModeChange={(mode) => setStudentDialogState((prev) => ({ ...prev, mode }))}
+        student={studentDialogState.student}
+        onSuccess={fetchStudents}
+      />
 
       {/* ── Xác Nhận Xóa Học Sinh Dialog ───────────────────── */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

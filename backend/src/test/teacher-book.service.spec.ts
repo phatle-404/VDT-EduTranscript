@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TeacherBookService } from '../services/teacher-book.service';
 import { TeacherBookRepository } from '../repositories/teacher-book.repository';
+import { UserRepository } from '../repositories/user.repository';
 import {
   NotFoundException,
   ForbiddenException,
@@ -13,7 +14,11 @@ import {
   SemesterName,
   ClassStudentStatus,
   Gender,
+  Prisma,
+  Ethnicity,
 } from '@prisma/client';
+import { encrypt } from '../common/utils/crypto.util';
+import { PrismaService } from '../prisma/prisma.service';
 
 describe('TeacherBookService', () => {
   let service: TeacherBookService;
@@ -23,6 +28,18 @@ describe('TeacherBookService', () => {
     findTeacherByUserId: jest.fn(),
     findActiveHomeroomAssignments: jest.fn(),
     findStudentsByClassId: jest.fn(),
+    findStudentByNationalId: jest.fn(),
+    lockClassById: jest.fn(),
+    findLastStudentCodeByPrefix: jest.fn(),
+    createAddress: jest.fn(),
+    createStudent: jest.fn(),
+    createClassStudent: jest.fn(),
+  };
+
+  const mockUserRepository = {
+    findUserByUsername: jest.fn(),
+    findUserById: jest.fn(),
+    createUser: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -32,6 +49,31 @@ describe('TeacherBookService', () => {
         {
           provide: TeacherBookRepository,
           useValue: mockTeacherBookRepository,
+        },
+        {
+          provide: UserRepository,
+          useValue: mockUserRepository,
+        },
+        {
+          provide: PrismaService,
+          useValue: {
+            $transaction: jest.fn(
+              (
+                cb: (tx: Prisma.TransactionClient) => Promise<unknown>,
+              ): Promise<unknown> =>
+                cb({
+                  $executeRaw: jest.fn(),
+                  student: {
+                    findMany: jest.fn(),
+                    findFirst: jest.fn(),
+                    create: jest.fn(),
+                  },
+                  user: { findUnique: jest.fn(), create: jest.fn() },
+                  address: { create: jest.fn() },
+                  classStudent: { create: jest.fn() },
+                } as unknown as Prisma.TransactionClient),
+            ),
+          },
         },
       ],
     }).compile();
@@ -278,9 +320,10 @@ describe('TeacherBookService', () => {
             student_code: 'HS0001',
             full_name: 'Nguyen An',
             gender: Gender.MALE,
-            ethnicity: 'Kinh',
+            date_of_birth: new Date('2010-01-01'),
+            ethnicity: Ethnicity.KINH,
             parent_name: 'Nguyen Binh',
-            parent_phone: '0901234567',
+            parent_phone: encrypt('0901234567'),
             image_url: null,
           },
         },
@@ -317,11 +360,12 @@ describe('TeacherBookService', () => {
             student_code: 'HS0001',
             full_name: 'Nguyen An',
             gender: Gender.MALE,
-            ethnicity: 'Kinh',
+            ethnicity: Ethnicity.KINH,
             class_student_status: ClassStudentStatus.ACTIVE,
             parent_name: 'Nguyen Binh',
             parent_phone: '090***4567',
             image_url: null,
+            date_of_birth: new Date('2010-01-01'),
             enrolled_date: mockStudents[0].enrolled_date,
             end_date: null,
           },

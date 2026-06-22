@@ -1,6 +1,6 @@
 import axiosInstance from "@/utils/axiosInstance";
 import { API_ROUTES } from "@/constants/route";
-import { GetStudentsResponse, GetStudentsQuery } from "@/types";
+import { GetStudentsResponse, GetStudentsQuery, CreateStudentRequest, CreateStudentResponse } from "@/types";
 
 export const studentService = {
   getStudents: async (query: GetStudentsQuery = {}): Promise<GetStudentsResponse> => {
@@ -14,4 +14,12 @@ export const studentService = {
     );
     return response.data;
   },
+  addStudent: async (data: CreateStudentRequest): Promise<CreateStudentResponse> => {
+    const response = await axiosInstance.post<CreateStudentResponse>(
+      API_ROUTES.TEACHER_BOOK.STUDENTS,
+      data
+    );
+    return response.data;
+  },
 };
+

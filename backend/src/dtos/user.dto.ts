@@ -59,6 +59,9 @@ export class UserResponseDto {
   })
   image_url?: string | null;
 
+  @ApiPropertyOptional({ example: '2008-01-01', nullable: true })
+  date_of_birth?: Date | null;
+
   @ApiPropertyOptional({ nullable: true })
   address_id?: number | null;
 

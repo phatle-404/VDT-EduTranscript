@@ -26,7 +26,7 @@ export default function StudentPage() {
       {/* Main Content */}
       <main className="flex-1 p-6 md:p-8 lg:p-10 max-w-7xl w-full mx-auto space-y-8 animate-in fade-in duration-300">
         {/* Welcome Section */}
-        <div className="rounded-2xl bg-linear-to-r from-blue-700 via-indigo-700 to-purple-800 p-6 sm:p-8 shadow-lg relative overflow-hidden text-white">
+        <div className="rounded-2xl bg-linear-to-r from-emerald-700 via-teal-700 to-emerald-850 p-6 sm:p-8 shadow-lg relative overflow-hidden text-white">
           <div className="relative z-10 space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-blue-200 border border-white/10">
               <GraduationCap className="h-3.5 w-3.5" />

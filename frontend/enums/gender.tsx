@@ -3,7 +3,6 @@ import * as React from "react";
 export enum Gender {
   MALE = "MALE",
   FEMALE = "FEMALE",
-  OTHER = "OTHER",
 }
 
 export function getGenderLabel(gender: Gender): string {
@@ -12,8 +11,6 @@ export function getGenderLabel(gender: Gender): string {
       return "Nam";
     case Gender.FEMALE:
       return "Nữ";
-    case Gender.OTHER:
-      return "Khác";
     default:
       return "Không xác định";
   }
@@ -31,12 +28,6 @@ export function getGenderBadge(gender: Gender): React.ReactNode {
       return (
         <span className="inline-flex items-center rounded-[4px] px-2 py-0.5 text-[10px] font-bold tracking-wide bg-[#B57A38]/5 text-[#B57A38] border border-[#B57A38]/20 dark:bg-[#B57A38]/10 dark:text-[#B57A38] dark:border-[#B57A38]/30">
           Nữ
-        </span>
-      );
-    case Gender.OTHER:
-      return (
-        <span className="inline-flex items-center rounded-[4px] px-2 py-0.5 text-[10px] font-bold tracking-wide bg-zinc-500/5 text-zinc-700 border border-zinc-500/20 dark:bg-zinc-500/10 dark:text-zinc-400 dark:border-zinc-500/30">
-          Khác
         </span>
       );
     default:

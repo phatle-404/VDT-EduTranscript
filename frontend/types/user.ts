@@ -18,6 +18,7 @@ export interface Student {
   phone?: string | null;
   national_id?: string | null;
   gender: Gender;
+  date_of_birth?: string | null;
   ethnicity?: string | null;
   status: StudentStatus;
   parent_name?: string | null;
@@ -37,6 +38,7 @@ export interface Teacher {
   phone?: string | null;
   national_id: string;
   gender: Gender;
+  date_of_birth?: string | null;
   image_url?: string | null;
   created_at: string;
   updated_at: string;
@@ -65,6 +67,7 @@ export interface TeacherProfileResponse extends BaseUserResponse {
   phone?: string | null;
   national_id: string;
   gender: Gender;
+  date_of_birth?: string | null;
   image_url?: string | null;
   address_id?: number | null;
   address?: Address | null;
@@ -77,6 +80,7 @@ export interface StudentProfileResponse extends BaseUserResponse {
   phone?: string | null;
   national_id?: string | null;
   gender: Gender;
+  date_of_birth?: string | null;
   ethnicity?: string | null;
   status: StudentStatus;
   parent_name?: string | null;

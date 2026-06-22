@@ -4,6 +4,7 @@ import {
   SemesterName,
   ClassStudentStatus,
   Gender,
+  Ethnicity,
 } from '@prisma/client';
 import {
   IsInt,
@@ -141,7 +142,10 @@ export class StudentInClassResponseDto {
   gender: Gender;
 
   @ApiPropertyOptional()
-  ethnicity?: string | null;
+  date_of_birth?: Date | null;
+
+  @ApiPropertyOptional({ enum: Ethnicity })
+  ethnicity?: Ethnicity | null;
 
   @ApiProperty({ enum: ClassStudentStatus })
   class_student_status: ClassStudentStatus;
@@ -192,4 +196,91 @@ export class GetStudentsResponseDto {
 
   @ApiProperty({ type: [StudentInClassResponseDto] })
   students: StudentInClassResponseDto[];
+}
+
+export class CreateStudentDto {
+  @ApiProperty({ example: 'Nguyễn Văn A' })
+  @IsString()
+  @MaxLength(100)
+  full_name: string;
+
+  @ApiProperty({ enum: Gender, example: Gender.MALE })
+  @IsEnum(Gender)
+  gender: Gender;
+
+  @ApiPropertyOptional({ example: '2008-01-01' })
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  date_of_birth?: Date;
+
+  @ApiPropertyOptional({ enum: Ethnicity, example: Ethnicity.KINH })
+  @IsOptional()
+  @IsEnum(Ethnicity, {
+    message: 'Dân tộc không hợp lệ',
+  })
+  ethnicity?: Ethnicity;
+
+  @ApiPropertyOptional({ example: '0901234567' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @ApiPropertyOptional({ example: '079123456789' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  national_id?: string;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Văn B' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  parent_name?: string;
+
+  @ApiPropertyOptional({ example: '0909876543' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  parent_phone?: string;
+
+  @ApiPropertyOptional({ example: 'Hà Nội' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  province?: string;
+
+  @ApiPropertyOptional({ example: 'Quận Cầu Giấy' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  district?: string;
+
+  @ApiPropertyOptional({ example: 'Phường Dịch Vọng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ward?: string;
+
+  @ApiPropertyOptional({ example: 'Số 1, đường 2' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  street?: string;
+}
+
+export class CreateStudentResponseDto {
+  @ApiProperty({
+    example: 'Thêm học sinh mới và khởi tạo tài khoản thành công.',
+  })
+  message: string;
+
+  @ApiProperty()
+  data: {
+    class_student_id: number;
+    student_id: number;
+    student_code: string;
+    full_name: string;
+  };
 }

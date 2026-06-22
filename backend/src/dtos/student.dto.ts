@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Gender, StudentStatus } from '@prisma/client';
+import { Gender, StudentStatus, Ethnicity } from '@prisma/client';
 import { AddressResponseDto } from './address.dto';
 
 export class StudentResponseDto {
@@ -21,8 +21,12 @@ export class StudentResponseDto {
   @ApiProperty({ enum: Gender, example: Gender.MALE })
   gender: Gender;
 
-  @ApiPropertyOptional({ example: 'Kinh', nullable: true })
-  ethnicity?: string | null;
+  @ApiPropertyOptional({
+    enum: Ethnicity,
+    example: Ethnicity.KINH,
+    nullable: true,
+  })
+  ethnicity?: Ethnicity | null;
 
   @ApiProperty({ enum: StudentStatus, example: StudentStatus.ACTIVE })
   status: StudentStatus;
