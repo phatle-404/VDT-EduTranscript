@@ -10,6 +10,11 @@ export const API_ROUTES = {
   TEACHER_BOOK: {
     HOMEROOM_CLASS: "/teacher-book/homeroom-class",
     STUDENTS: "/teacher-book/students",
+  },
+  ADDRESS: {
+    PROVINCES: "https://provinces.open-api.vn/api/p/",
+    DISTRICTS: (provinceCode: string | number) => `https://provinces.open-api.vn/api/p/${provinceCode}?depth=2`,
+    WARDS: (districtCode: string | number) => `https://provinces.open-api.vn/api/d/${districtCode}?depth=2`,
   }
 } as const;
 

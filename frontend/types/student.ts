@@ -59,9 +59,36 @@ export interface GetStudentsResponse {
 export interface GetStudentsQuery {
   page_no?: number;
   page_size?: number;
-  search?: string;
-  gender?: string;
+  student_code?: string;
+  full_name?: string;
+  ethnicity?: Ethnicity;
+  gender?: Gender;
   class_student_status?: ClassStudentStatus;
   sort_by?: "student_code" | "full_name";
   sort_dir?: "asc" | "desc";
 }
+
+export interface StudentDetail extends StudentInClass {
+  phone: string | null;
+  national_id: string | null;
+  province: string | null;
+  district: string | null;
+  ward: string | null;
+  street: string | null;
+}
+
+export interface UpdateStudentRequest {
+  full_name?: string;
+  gender?: Gender;
+  date_of_birth?: string | null;
+  ethnicity?: Ethnicity | null;
+  phone?: string | null;
+  national_id?: string | null;
+  parent_name?: string | null;
+  parent_phone?: string | null;
+  province?: string | null;
+  district?: string | null;
+  ward?: string | null;
+  street?: string | null;
+}
+

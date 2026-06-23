@@ -38,37 +38,13 @@ import {
 import { Gender, getAllGenders, getGenderLabel } from "@/enums/gender";
 import { getClassStudentStatusBadge } from "@/enums/class-student-statuses";
 import { studentSchema, StudentFormData } from "@/schemas/student";
-import { studentService } from "@/services/student";
-import { StudentInClass, CreateStudentRequest } from "@/types";
+import { studentService, addressService } from "@/services";
+import { StudentInClass, CreateStudentRequest, StudentDetail, Province, District, Ward } from "@/types";
 import { Ethnicity, getEthnicityLabel, getAllEthnicities } from "@/enums/ethnicity";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
-
-interface Province {
-  code: number;
-  name: string;
-}
-
-interface District {
-  code: number;
-  name: string;
-}
-
-interface Ward {
-  code: number;
-  name: string;
-}
-
-interface StudentWithDetails extends StudentInClass {
-  phone?: string | null;
-  national_id?: string | null;
-  province?: string | null;
-  district?: string | null;
-  ward?: string | null;
-  street?: string | null;
-}
 
 interface StudentDialogProps {
   isOpen: boolean;
@@ -90,7 +66,7 @@ export default function StudentDialog({
   const [isPending, startTransition] = useTransition();
 
   // Form states
-  const [formData, setFormData] = React.useState<Omit<StudentFormData, "date_of_birth"> & { date_of_birth: Date | undefined }>({
+  const [formData, setFormData] = React.useState<Omit<StudentFormData, "date_of_birth" | "ethnicity"> & { date_of_birth: Date | undefined; ethnicity: Ethnicity | undefined }>({
     full_name: "",
     gender: Gender.MALE,
     date_of_birth: undefined,
@@ -132,7 +108,7 @@ export default function StudentDialog({
   const [openEthnicity, setOpenEthnicity] = React.useState(false);
 
   // Cast student type safely to avoid 'any'
-  const detailedStudent = student as StudentWithDetails | undefined;
+  const detailedStudent = student as StudentDetail | undefined;
 
   // Reset form / Load student detail (using setTimeout to avoid eslint warning)
   React.useEffect(() => {
@@ -203,9 +179,7 @@ export default function StudentDialog({
 
     const fetchProvinces = async () => {
       try {
-        const res = await fetch("https://provinces.open-api.vn/api/p/");
-        if (!res.ok) throw new Error("Failed to load provinces");
-        const data = await res.json();
+        const data = await addressService.getProvinces();
         setProvinces(data);
       } catch (err) {
         console.error("Lỗi tải danh sách tỉnh thành:", err);
@@ -226,10 +200,8 @@ export default function StudentDialog({
 
     const fetchDistricts = async () => {
       try {
-        const res = await fetch(`https://provinces.open-api.vn/api/p/${selectedProvinceCode}?depth=2`);
-        if (!res.ok) throw new Error("Failed to load districts");
-        const data = await res.json();
-        setDistricts(data.districts || []);
+        const data = await addressService.getDistricts(selectedProvinceCode);
+        setDistricts(data);
       } catch (err) {
         console.error("Lỗi tải danh sách quận huyện:", err);
         toast.error("Không thể tải danh sách quận/huyện. Bạn vẫn có thể nhập thủ công ở phần Địa chỉ chi tiết.");
@@ -249,10 +221,8 @@ export default function StudentDialog({
 
     const fetchWards = async () => {
       try {
-        const res = await fetch(`https://provinces.open-api.vn/api/d/${selectedDistrictCode}?depth=2`);
-        if (!res.ok) throw new Error("Failed to load wards");
-        const data = await res.json();
-        setWards(data.wards || []);
+        const data = await addressService.getWards(selectedDistrictCode);
+        setWards(data);
       } catch (err) {
         console.error("Lỗi tải danh sách phường xã:", err);
         toast.error("Không thể tải danh sách phường/xã. Bạn vẫn có thể nhập thủ công ở phần Địa chỉ chi tiết.");
@@ -281,9 +251,7 @@ export default function StudentDialog({
           setProvinceSearch(matchedProv.name);
 
           // Fetch districts
-          const resDist = await fetch(`https://provinces.open-api.vn/api/p/${matchedProv.code}?depth=2`);
-          const distData = await resDist.json();
-          const listDist: District[] = distData.districts || [];
+          const listDist = await addressService.getDistricts(matchedProv.code);
           setDistricts(listDist);
 
           // Tìm district
@@ -295,9 +263,7 @@ export default function StudentDialog({
             setDistrictSearch(matchedDist.name);
 
             // Fetch wards
-            const resWard = await fetch(`https://provinces.open-api.vn/api/d/${matchedDist.code}?depth=2`);
-            const wardData = await resWard.json();
-            const listWard: Ward[] = wardData.wards || [];
+            const listWard = await addressService.getWards(matchedDist.code);
             setWards(listWard);
 
             // Tìm ward
@@ -347,7 +313,21 @@ export default function StudentDialog({
 
   // Handlers thay đổi địa chỉ
   const handleProvinceSelect = (code: string | null) => {
-    if (code === null) return;
+    if (code === null) {
+      setSelectedProvinceCode("");
+      setProvinceSearch("");
+      setFormData((prev) => ({
+        ...prev,
+        province: "",
+        district: "",
+        ward: "",
+      }));
+      setSelectedDistrictCode("");
+      setSelectedWardCode("");
+      setDistrictSearch("");
+      setWardSearch("");
+      return;
+    }
     setSelectedProvinceCode(code);
     const pName = provinces.find((p) => String(p.code) === code)?.name || "";
     setProvinceSearch(pName);
@@ -366,7 +346,18 @@ export default function StudentDialog({
   };
 
   const handleDistrictSelect = (code: string | null) => {
-    if (code === null) return;
+    if (code === null) {
+      setSelectedDistrictCode("");
+      setDistrictSearch("");
+      setFormData((prev) => ({
+        ...prev,
+        district: "",
+        ward: "",
+      }));
+      setSelectedWardCode("");
+      setWardSearch("");
+      return;
+    }
     setSelectedDistrictCode(code);
     const dName = districts.find((d) => String(d.code) === code)?.name || "";
     setDistrictSearch(dName);
@@ -381,7 +372,15 @@ export default function StudentDialog({
   };
 
   const handleWardSelect = (code: string | null) => {
-    if (code === null) return;
+    if (code === null) {
+      setSelectedWardCode("");
+      setWardSearch("");
+      setFormData((prev) => ({
+        ...prev,
+        ward: "",
+      }));
+      return;
+    }
     setSelectedWardCode(code);
     const wName = wards.find((w) => String(w.code) === code)?.name || "";
     setWardSearch(wName);
@@ -416,7 +415,14 @@ export default function StudentDialog({
   };
 
   const handleEthnicitySelect = (val: string | null) => {
-    if (val === null) return;
+    if (val === null) {
+      setFormData((prev) => ({
+        ...prev,
+        ethnicity: undefined,
+      }));
+      setEthnicitySearch("");
+      return;
+    }
     const eth = val as Ethnicity;
     setFormData((prev) => ({
       ...prev,

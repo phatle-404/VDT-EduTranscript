@@ -89,11 +89,25 @@ export class GetStudentsQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(20)
+  @Transform(({ value }: { value: unknown }) => {
+    return typeof value === 'string' ? value.trim() : value;
+  })
+  student_code?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   @MaxLength(100)
   @Transform(({ value }: { value: unknown }) => {
     return typeof value === 'string' ? value.trim() : value;
   })
-  search?: string;
+  full_name?: string;
+
+  @ApiPropertyOptional({ enum: Ethnicity })
+  @IsOptional()
+  @IsEnum(Ethnicity)
+  ethnicity?: Ethnicity;
 
   @ApiPropertyOptional({ enum: Gender })
   @IsOptional()
@@ -283,4 +297,139 @@ export class CreateStudentResponseDto {
     student_code: string;
     full_name: string;
   };
+}
+
+export class StudentDetailResponseDto {
+  @ApiProperty()
+  class_student_id: number;
+
+  @ApiProperty()
+  student_id: number;
+
+  @ApiProperty()
+  student_code: string;
+
+  @ApiProperty()
+  full_name: string;
+
+  @ApiProperty({ enum: Gender })
+  gender: Gender;
+
+  @ApiPropertyOptional()
+  date_of_birth?: Date | null;
+
+  @ApiPropertyOptional({ enum: Ethnicity })
+  ethnicity?: Ethnicity | null;
+
+  @ApiPropertyOptional()
+  national_id?: string | null;
+
+  @ApiPropertyOptional()
+  phone?: string | null;
+
+  @ApiPropertyOptional()
+  image_url?: string | null;
+
+  @ApiProperty({ enum: ClassStudentStatus })
+  class_student_status: ClassStudentStatus;
+
+  @ApiProperty()
+  enrolled_date: Date;
+
+  @ApiPropertyOptional()
+  end_date?: Date | null;
+
+  @ApiPropertyOptional()
+  parent_name?: string | null;
+
+  @ApiPropertyOptional({ example: '090***5678' })
+  parent_phone?: string | null;
+
+  @ApiPropertyOptional()
+  province?: string | null;
+
+  @ApiPropertyOptional()
+  district?: string | null;
+
+  @ApiPropertyOptional()
+  ward?: string | null;
+
+  @ApiPropertyOptional()
+  street?: string | null;
+}
+
+export class UpdateStudentDto {
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  full_name?: string;
+
+  @ApiPropertyOptional({ enum: Gender, example: Gender.MALE })
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
+  @ApiPropertyOptional({ example: '2008-01-01', nullable: true })
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  date_of_birth?: Date | null;
+
+  @ApiPropertyOptional({
+    enum: Ethnicity,
+    example: Ethnicity.KINH,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(Ethnicity, { message: 'Dân tộc không hợp lệ' })
+  ethnicity?: Ethnicity | null;
+
+  @ApiPropertyOptional({ example: '0901234567', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
+
+  @ApiPropertyOptional({ example: '079123456789', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  national_id?: string | null;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Văn B', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  parent_name?: string | null;
+
+  @ApiPropertyOptional({ example: '0909876543', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  parent_phone?: string | null;
+
+  @ApiPropertyOptional({ example: 'Hà Nội', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  province?: string | null;
+
+  @ApiPropertyOptional({ example: 'Quận Cầu Giấy', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  district?: string | null;
+
+  @ApiPropertyOptional({ example: 'Phường Dịch Vọng', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ward?: string | null;
+
+  @ApiPropertyOptional({ example: 'Số 1, đường 2', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  street?: string | null;
 }

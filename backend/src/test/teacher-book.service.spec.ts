@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method, @typescript-eslint/no-unsafe-argument */
 import { Test, TestingModule } from '@nestjs/testing';
 import { TeacherBookService } from '../services/teacher-book.service';
 import { TeacherBookRepository } from '../repositories/teacher-book.repository';
@@ -17,7 +18,7 @@ import {
   Prisma,
   Ethnicity,
 } from '@prisma/client';
-import { encrypt } from '../common/utils/crypto.util';
+import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('TeacherBookService', () => {
@@ -34,6 +35,10 @@ describe('TeacherBookService', () => {
     createAddress: jest.fn(),
     createStudent: jest.fn(),
     createClassStudent: jest.fn(),
+    findClassStudentById: jest.fn(),
+    updateStudent: jest.fn(),
+    updateAddress: jest.fn(),
+    deleteAddress: jest.fn(),
   };
 
   const mockUserRepository = {
@@ -67,9 +72,14 @@ describe('TeacherBookService', () => {
                     findMany: jest.fn(),
                     findFirst: jest.fn(),
                     create: jest.fn(),
+                    update: jest.fn(),
                   },
                   user: { findUnique: jest.fn(), create: jest.fn() },
-                  address: { create: jest.fn() },
+                  address: {
+                    create: jest.fn(),
+                    update: jest.fn(),
+                    delete: jest.fn(),
+                  },
                   classStudent: { create: jest.fn() },
                 } as unknown as Prisma.TransactionClient),
             ),
@@ -308,7 +318,7 @@ describe('TeacherBookService', () => {
       );
     });
 
-    it('should return students list and pagination meta, masking parent phones', async () => {
+    it('should return students list and pagination meta, decrypted parent phones', async () => {
       const mockStudents = [
         {
           id: 1,
@@ -363,7 +373,7 @@ describe('TeacherBookService', () => {
             ethnicity: Ethnicity.KINH,
             class_student_status: ClassStudentStatus.ACTIVE,
             parent_name: 'Nguyen Binh',
-            parent_phone: '090***4567',
+            parent_phone: '0901234567',
             image_url: null,
             date_of_birth: new Date('2010-01-01'),
             enrolled_date: mockStudents[0].enrolled_date,
@@ -371,6 +381,336 @@ describe('TeacherBookService', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('getStudentClassDetail', () => {
+    const mockTeacher = {
+      id: 2,
+      full_name: 'Teacher Test',
+      user: { is_active: true },
+    };
+
+    const mockAssignment = {
+      id: 12,
+      effective_date: new Date('2025-09-01'),
+      end_date: null,
+      class: {
+        id: 5,
+        class_code: '12A1-2526',
+        name: '12A1',
+        grade_level: GradeLevel.GRADE_12,
+        academic_year: { id: 2, name: '2025-2026' },
+      },
+      semester: {
+        id: 3,
+        name: SemesterName.SEMESTER_1,
+        academic_year: { id: 2, name: '2025-2026' },
+      },
+    };
+
+    it('should throw ForbiddenException if class student does not exist or not in class', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(null);
+
+      await expect(service.getStudentClassDetail(1, 999)).rejects.toThrow(
+        new ForbiddenException(
+          'Không có quyền truy cập thông tin học sinh này hoặc học sinh không tồn tại',
+        ),
+      );
+    });
+
+    it('should return student details with decrypted values', async () => {
+      const mockClassStudent = {
+        id: 1,
+        status: ClassStudentStatus.ACTIVE,
+        enrolled_date: new Date('2025-09-01'),
+        end_date: null,
+        student: {
+          id: 101,
+          student_code: 'HS0001',
+          full_name: 'Nguyen An',
+          gender: Gender.MALE,
+          date_of_birth: new Date('2010-01-01'),
+          ethnicity: Ethnicity.KINH,
+          national_id: encrypt('123456789012'),
+          phone: encrypt('0901234567'),
+          parent_name: 'Nguyen Binh',
+          parent_phone: encrypt('0987654321'),
+          image_url: null,
+          address: {
+            province: 'Hanoi',
+            district: 'Cau Giay',
+            ward: 'Dich Vong',
+            street: '123 Street',
+          },
+        },
+      };
+
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        mockClassStudent as any,
+      );
+
+      const result = await service.getStudentClassDetail(1, 1);
+
+      expect(result).toEqual({
+        class_student_id: 1,
+        student_id: 101,
+        student_code: 'HS0001',
+        full_name: 'Nguyen An',
+        gender: Gender.MALE,
+        date_of_birth: new Date('2010-01-01'),
+        ethnicity: Ethnicity.KINH,
+        national_id: '123456789012',
+        phone: '0901234567',
+        image_url: null,
+        class_student_status: ClassStudentStatus.ACTIVE,
+        enrolled_date: mockClassStudent.enrolled_date,
+        end_date: null,
+        parent_name: 'Nguyen Binh',
+        parent_phone: '0987654321',
+        province: 'Hanoi',
+        district: 'Cau Giay',
+        ward: 'Dich Vong',
+        street: '123 Street',
+      });
+    });
+  });
+
+  describe('updateStudentInfo', () => {
+    const mockTeacher = {
+      id: 2,
+      full_name: 'Teacher Test',
+      user: { is_active: true },
+    };
+
+    const mockAssignment = {
+      id: 12,
+      effective_date: new Date('2025-09-01'),
+      end_date: null,
+      class: {
+        id: 5,
+        class_code: '12A1-2526',
+        name: '12A1',
+        grade_level: GradeLevel.GRADE_12,
+        academic_year: { id: 2, name: '2025-2026' },
+      },
+      semester: {
+        id: 3,
+        name: SemesterName.SEMESTER_1,
+        academic_year: { id: 2, name: '2025-2026' },
+      },
+    };
+
+    const mockClassStudent = {
+      id: 1,
+      status: ClassStudentStatus.ACTIVE,
+      student: {
+        id: 101,
+        student_code: 'HS0001',
+        full_name: 'Nguyen An',
+        gender: Gender.MALE,
+        address: null,
+      },
+    };
+
+    it('should throw ForbiddenException if class student does not exist', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(null);
+
+      await expect(
+        service.updateStudentInfo(1, 999, { full_name: 'New Name' }),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Không có quyền chỉnh sửa thông tin học sinh này hoặc học sinh không tồn tại',
+        ),
+      );
+    });
+
+    it('should throw ConflictException if national_id already exists for another student', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        mockClassStudent as any,
+      );
+      repository.findStudentByNationalId.mockResolvedValue({ id: 102 } as any);
+
+      await expect(
+        service.updateStudentInfo(1, 1, { national_id: '123456789012' }),
+      ).rejects.toThrow(
+        new ConflictException(
+          'Học sinh có số CCCD này đã tồn tại trên hệ thống',
+        ),
+      );
+    });
+
+    it('should throw BadRequestException if address has district but no province', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        mockClassStudent as any,
+      );
+
+      await expect(
+        service.updateStudentInfo(1, 1, { district: 'Cau Giay' }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Địa chỉ phải có đầy đủ thông tin Tỉnh/Thành phố và Quận/Huyện',
+        ),
+      );
+    });
+
+    it('should create new address if not exists and valid province & district are provided', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        mockClassStudent as any,
+      );
+      repository.createAddress.mockResolvedValue({ id: 500 } as any);
+
+      const result = await service.updateStudentInfo(1, 1, {
+        province: 'Hanoi',
+        district: 'Cau Giay',
+      });
+
+      expect(repository.createAddress).toHaveBeenCalledWith(
+        {
+          province: 'Hanoi',
+          district: 'Cau Giay',
+          ward: null,
+          street: null,
+          address_type: 'PERMANENT',
+        },
+        expect.any(Object),
+      );
+      expect(repository.updateStudent).toHaveBeenCalledWith(
+        101,
+        { address_id: 500 },
+        expect.any(Object),
+      );
+      expect(result.message).toBe('Cập nhật thông tin học sinh thành công.');
+    });
+
+    it('should update existing address if valid province & district are provided', async () => {
+      const classStudentWithAddress = {
+        id: 1,
+        student: {
+          id: 101,
+          address: {
+            id: 500,
+            province: 'Old Hanoi',
+            district: 'Old Cau Giay',
+          },
+        },
+      };
+
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        classStudentWithAddress as any,
+      );
+
+      await service.updateStudentInfo(1, 1, {
+        province: 'New Hanoi',
+      });
+
+      expect(repository.updateAddress).toHaveBeenCalledWith(
+        500,
+        {
+          province: 'New Hanoi',
+          district: 'Old Cau Giay',
+          ward: null,
+          street: null,
+        },
+        expect.any(Object),
+      );
+    });
+
+    it('should delete existing address if province and district are sent empty or null', async () => {
+      const classStudentWithAddress = {
+        id: 1,
+        student: {
+          id: 101,
+          address: {
+            id: 500,
+            province: 'Hanoi',
+            district: 'Cau Giay',
+          },
+        },
+      };
+
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        classStudentWithAddress as any,
+      );
+
+      await service.updateStudentInfo(1, 1, {
+        province: '',
+        district: null,
+      });
+
+      expect(repository.updateStudent).toHaveBeenCalledWith(
+        101,
+        { address_id: null },
+        expect.any(Object),
+      );
+      expect(repository.deleteAddress).toHaveBeenCalledWith(
+        500,
+        expect.any(Object),
+      );
+    });
+
+    it('should update parent phone number successfully', async () => {
+      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      repository.findActiveHomeroomAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+      repository.findClassStudentById.mockResolvedValue(
+        mockClassStudent as any,
+      );
+
+      await service.updateStudentInfo(1, 1, {
+        parent_phone: '0901234567',
+      });
+
+      expect(repository.updateStudent).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          parent_phone: expect.stringMatching(/.+/),
+          parent_phone_hash: hashBlindIndex('0901234567'),
+        }),
+        expect.any(Object),
+      );
+
+      const updateCall = repository.updateStudent.mock.calls[0] as unknown as [
+        number,
+        { parent_phone?: string | null },
+        unknown,
+      ];
+      const updatedData = updateCall[1];
+      expect(decrypt(updatedData.parent_phone || '')).toBe('0901234567');
     });
   });
 });

@@ -2,11 +2,14 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Headers,
   Res,
   Logger,
   Query,
+  Param,
+  ParseIntPipe,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -15,8 +18,14 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiQuery,
+  ApiParam,
 } from '@nestjs/swagger';
-import { Gender, ClassStudentStatus, StudentStatus } from '@prisma/client';
+import {
+  Gender,
+  ClassStudentStatus,
+  StudentStatus,
+  Ethnicity,
+} from '@prisma/client';
 import { TeacherBookService } from '../services/teacher-book.service';
 import {
   HomeroomClassResponseDto,
@@ -24,6 +33,8 @@ import {
   GetStudentsResponseDto,
   CreateStudentDto,
   CreateStudentResponseDto,
+  StudentDetailResponseDto,
+  UpdateStudentDto,
 } from '../dtos/teacher-book.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -86,7 +97,9 @@ export class TeacherBookController {
   @ApiOperation({ summary: 'Lấy danh sách học sinh lớp chủ nhiệm hiện tại' })
   @ApiQuery({ name: 'page_no', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'page_size', required: false, type: Number, example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'student_code', required: false, type: String })
+  @ApiQuery({ name: 'full_name', required: false, type: String })
+  @ApiQuery({ name: 'ethnicity', required: false, enum: Ethnicity })
   @ApiQuery({ name: 'gender', required: false, enum: Gender })
   @ApiQuery({
     name: 'class_student_status',
@@ -161,5 +174,72 @@ export class TeacherBookController {
   ): Promise<CreateStudentResponseDto> {
     this.logger.log(`[AUDIT] User ${user.sub} requested addStudent`);
     return this.teacherBookService.addStudent(user.sub, dto, idempotencyKey);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Get('students/:class_student_id')
+  @ApiOperation({
+    summary: 'Lấy chi tiết thông tin của một học sinh trong lớp chủ nhiệm',
+  })
+  @ApiParam({ name: 'class_student_id', type: Number })
+  @ApiResponse({
+    status: 200,
+    type: StudentDetailResponseDto,
+    description: 'Lấy thông tin chi tiết học sinh thành công',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập thông tin học sinh này',
+  })
+  async getStudentClassDetail(
+    @CurrentUser() user: JwtPayload,
+    @Param('class_student_id', ParseIntPipe) classStudentId: number,
+  ): Promise<StudentDetailResponseDto> {
+    this.logger.log(
+      `[AUDIT] User ${user.sub} đang yêu cầu chi tiết học sinh class_student_id=${classStudentId}`,
+    );
+    return this.teacherBookService.getStudentClassDetail(
+      user.sub,
+      classStudentId,
+    );
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Patch('students/:class_student_id')
+  @ApiOperation({
+    summary: 'Cập nhật thông tin học sinh trong lớp chủ nhiệm (GVCN)',
+  })
+  @ApiParam({ name: 'class_student_id', type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật thông tin học sinh thành công',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền chỉnh sửa học sinh này',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Số CCCD đã tồn tại trên hệ thống',
+  })
+  async updateStudentInfo(
+    @CurrentUser() user: JwtPayload,
+    @Param('class_student_id', ParseIntPipe) classStudentId: number,
+    @Body() dto: UpdateStudentDto,
+  ): Promise<{ message: string; data: { class_student_id: number } }> {
+    this.logger.log(
+      `[AUDIT] User ${user.sub} yêu cầu cập nhật học sinh class_student_id=${classStudentId}`,
+    );
+    return this.teacherBookService.updateStudentInfo(
+      user.sub,
+      classStudentId,
+      dto,
+    );
   }
 }
