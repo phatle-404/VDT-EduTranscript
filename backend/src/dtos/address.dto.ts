@@ -5,14 +5,17 @@ export class AddressResponseDto {
   @ApiProperty({ example: 1 })
   id: number;
 
-  @ApiProperty({ example: 'Thành phố Hà Nội' })
-  province: string;
+  @ApiProperty({ example: '01' })
+  province_code: string;
 
-  @ApiProperty({ example: 'Quận Cầu Giấy' })
-  district: string;
+  @ApiPropertyOptional({ example: 'Thành phố Hà Nội', nullable: true })
+  province_name?: string | null;
 
-  @ApiPropertyOptional({ example: 'Phường Dịch Vọng', nullable: true })
-  ward?: string | null;
+  @ApiPropertyOptional({ example: '00004', nullable: true })
+  ward_code?: string | null;
+
+  @ApiPropertyOptional({ example: 'Phường Ba Đình', nullable: true })
+  ward_name?: string | null;
 
   @ApiPropertyOptional({ example: 'Số 1 Duy Tân', nullable: true })
   street?: string | null;

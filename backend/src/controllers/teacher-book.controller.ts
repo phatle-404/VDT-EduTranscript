@@ -7,7 +7,11 @@ import {
   Res,
   Logger,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import {
   ApiTags,
@@ -15,6 +19,8 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiQuery,
+  ApiConsumes,
+  ApiBody,
 } from '@nestjs/swagger';
 import { Gender, ClassStudentStatus, StudentStatus } from '@prisma/client';
 import { TeacherBookService } from '../services/teacher-book.service';
@@ -24,11 +30,14 @@ import {
   GetStudentsResponseDto,
   CreateStudentDto,
   CreateStudentResponseDto,
+  ExportTemplateQueryDto,
+  ImportStudentsResponseDto,
 } from '../dtos/teacher-book.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../common/utils/jwt.util';
 import { UserRole } from '../common/enums/index.enum';
+import { ParseXlsxFilePipe } from '../common/pipes/parse-xlsx-file.pipe';
 
 @ApiTags('teacher-book')
 @Controller('teacher-book')
@@ -161,5 +170,84 @@ export class TeacherBookController {
   ): Promise<CreateStudentResponseDto> {
     this.logger.log(`[AUDIT] User ${user.sub} requested addStudent`);
     return this.teacherBookService.addStudent(user.sub, dto, idempotencyKey);
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /teacher-book/students/export-template
+  // ---------------------------------------------------------------------------
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Get('students/export-template')
+  @ApiOperation({
+    summary: 'Xuất file Excel mẫu để nhập liệu học sinh',
+    description:
+      'Tải về file .xlsx có header và dòng mẫu. Mặc định bao gồm tất cả cột tuỳ chọn. ' +
+      'Dùng ?exclude=col1,col2 để loại bỏ cột khỏi template.',
+  })
+  @ApiQuery({
+    name: 'exclude',
+    required: false,
+    type: String,
+    example: 'national_id,ward,street',
+    description: 'Các cột tuỳ chọn cần loại bỏ, cách nhau bằng dấu phẩy',
+  })
+  @ApiResponse({ status: 200, description: 'File Excel mẫu' })
+  @ApiResponse({ status: 403, description: 'Không có quyền' })
+  async exportStudentTemplate(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: ExportTemplateQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    this.logger.log(`[AUDIT] User ${user.sub} requested exportStudentTemplate`);
+    const buffer = await this.teacherBookService.exportStudentTemplate(
+      user.sub,
+      query,
+    );
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="student_import_template.xlsx"',
+    );
+    res.send(buffer);
+  }
+
+  // ---------------------------------------------------------------------------
+  // POST /teacher-book/students/import
+  // ---------------------------------------------------------------------------
+
+  @ApiBearerAuth()
+  @Roles(UserRole.TEACHER)
+  @Post('students/import')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Import danh sách học sinh từ file Excel (.xlsx)' })
+  @ApiResponse({
+    status: 201,
+    type: ImportStudentsResponseDto,
+    description: 'Import hoàn tất (partial success hợp lệ)',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'File không hợp lệ hoặc vượt giới hạn',
+  })
+  @ApiResponse({ status: 403, description: 'Không có quyền' })
+  async importStudents(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile(ParseXlsxFilePipe) file: Express.Multer.File,
+  ): Promise<ImportStudentsResponseDto> {
+    this.logger.log(`[AUDIT] User ${user.sub} requested importStudents`);
+    return this.teacherBookService.importStudents(user.sub, file.buffer);
   }
 }

@@ -7,6 +7,7 @@ import {
   Ethnicity,
 } from '@prisma/client';
 import {
+  IsArray,
   IsInt,
   IsString,
   IsEnum,
@@ -16,6 +17,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -224,13 +226,13 @@ export class CreateStudentDto {
   @ApiPropertyOptional({ example: '0901234567' })
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @Matches(/^\d{10}$/, { message: 'SĐT học sinh phải gồm đúng 10 chữ số' })
   phone?: string;
 
   @ApiPropertyOptional({ example: '079123456789' })
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @Matches(/^\d{12}$/, { message: 'Số CCCD phải gồm đúng 12 chữ số' })
   national_id?: string;
 
   @ApiPropertyOptional({ example: 'Nguyễn Văn B' })
@@ -242,26 +244,20 @@ export class CreateStudentDto {
   @ApiPropertyOptional({ example: '0909876543' })
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @Matches(/^\d{10}$/, { message: 'SĐT phụ huynh phải gồm đúng 10 chữ số' })
   parent_phone?: string;
 
-  @ApiPropertyOptional({ example: 'Hà Nội' })
+  @ApiPropertyOptional({ example: '01' })
   @IsOptional()
   @IsString()
-  @MaxLength(100)
-  province?: string;
+  @MaxLength(20)
+  province_code?: string;
 
-  @ApiPropertyOptional({ example: 'Quận Cầu Giấy' })
+  @ApiPropertyOptional({ example: '00004' })
   @IsOptional()
   @IsString()
-  @MaxLength(100)
-  district?: string;
-
-  @ApiPropertyOptional({ example: 'Phường Dịch Vọng' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  ward?: string;
+  @MaxLength(20)
+  ward_code?: string;
 
   @ApiPropertyOptional({ example: 'Số 1, đường 2' })
   @IsOptional()
@@ -282,5 +278,53 @@ export class CreateStudentResponseDto {
     student_id: number;
     student_code: string;
     full_name: string;
+    username: string;
+    password_hint: string;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Excel Export Template
+// ---------------------------------------------------------------------------
+
+export class ExportTemplateQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Danh sách cột tuỳ chọn cần loại bỏ khỏi template, cách nhau bằng dấu phẩy. ' +
+      'Mặc định: tất cả cột tuỳ chọn đều được chọn (date_of_birth, ethnicity, phone, national_id, province_code, ward_code, street)',
+    example: 'national_id,ward,street',
+  })
+  @IsOptional()
+  @IsString()
+  exclude?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Excel Import Students
+// ---------------------------------------------------------------------------
+
+export class FailedRowDto {
+  @ApiProperty({ example: 3 })
+  row: number;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
+  full_name?: string;
+
+  @ApiProperty({ example: 'Giới tính phải là MALE hoặc FEMALE' })
+  reason: string;
+}
+
+export class ImportStudentsResponseDto {
+  @ApiProperty({ example: 'Import hoàn tất.' })
+  message: string;
+
+  @ApiProperty({ example: 10 })
+  total_rows: number;
+
+  @ApiProperty({ example: 8 })
+  success_count: number;
+
+  @ApiProperty({ type: [FailedRowDto] })
+  @IsArray()
+  failed_rows: FailedRowDto[];
 }

@@ -262,7 +262,7 @@ export class TeacherBookRepository {
    * Tạo bản ghi Địa chỉ mới
    */
   async createAddress(
-    data: Prisma.AddressCreateInput,
+    data: Prisma.AddressUncheckedCreateInput,
     tx: Prisma.TransactionClient,
   ) {
     return tx.address.create({ data });

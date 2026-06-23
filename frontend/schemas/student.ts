@@ -44,9 +44,8 @@ export const studentSchema = z.object({
     .optional()
     .or(z.literal(""))
     .refine((val) => !val || phoneRegex.test(val), "SĐT phụ huynh không đúng định dạng (10 chữ số)"),
-  province: z.string().optional().or(z.literal("")),
-  district: z.string().optional().or(z.literal("")),
-  ward: z.string().optional().or(z.literal("")),
+  province_code: z.string().optional().or(z.literal("")),
+  ward_code: z.string().optional().or(z.literal("")),
   street: z.string().optional().or(z.literal("")),
 });
 

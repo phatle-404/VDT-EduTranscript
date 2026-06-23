@@ -6,12 +6,22 @@ export type UserWithProfile = Prisma.UserGetPayload<{
   include: {
     student: {
       include: {
-        address: true;
+        address: {
+          include: {
+            province: true;
+            ward: true;
+          };
+        };
       };
     };
     teacher: {
       include: {
-        address: true;
+        address: {
+          include: {
+            province: true;
+            ward: true;
+          };
+        };
       };
     };
   };
@@ -36,13 +46,23 @@ export class UserRepository {
         student: {
           where: { deleted_at: null },
           include: {
-            address: true,
+            address: {
+              include: {
+                province: true,
+                ward: true,
+              },
+            },
           },
         },
         teacher: {
           where: { deleted_at: null },
           include: {
-            address: true,
+            address: {
+              include: {
+                province: true,
+                ward: true,
+              },
+            },
           },
         },
       },

@@ -22,9 +22,17 @@ import {
   GetStudentsResponseDto,
   CreateStudentDto,
   CreateStudentResponseDto,
+  ExportTemplateQueryDto,
+  ImportStudentsResponseDto,
+  FailedRowDto,
 } from '../dtos/teacher-book.dto';
 import { maskPhone } from '../common/utils/mask.util';
 import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
+import {
+  buildExcelTemplate,
+  parseExcelBuffer,
+} from '../common/utils/excel.util';
+import { MAX_IMPORT_ROWS } from '../common/constants';
 
 @Injectable()
 export class TeacherBookService {
@@ -366,13 +374,12 @@ export class TeacherBookService {
       );
 
       let addressId = null;
-      if (dto.province || dto.district || dto.ward || dto.street) {
+      if (dto.province_code || dto.ward_code || dto.street) {
         const address = await this.teacherBookRepository.createAddress(
           {
-            province: dto.province || '',
-            district: dto.district || '',
-            ward: dto.ward,
-            street: dto.street,
+            province_code: dto.province_code || '',
+            ward_code: dto.ward_code || null,
+            street: dto.street || null,
             address_type: 'PERMANENT',
           },
           tx,
@@ -420,6 +427,8 @@ export class TeacherBookService {
         student_id: student.id,
         student_code: student.student_code,
         full_name: student.full_name,
+        username: user.username,
+        password_hint: passwordPlain,
       };
     });
   }
@@ -461,5 +470,109 @@ export class TeacherBookService {
       `[AUDIT] addStudent complete | elapsed=${Date.now() - start}ms`,
     );
     return responseDto;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Export Excel template
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Build and return an Excel template buffer for student import.
+   * All optional columns are included by default.
+   * Pass `exclude` query param (comma-separated column keys) to remove optional columns.
+   */
+  async exportStudentTemplate(
+    userId: number,
+    query: ExportTemplateQueryDto,
+  ): Promise<Buffer> {
+    this.logger.log(`[AUDIT] exportStudentTemplate | user_id=${userId}`);
+
+    const teacher =
+      await this.teacherBookRepository.findTeacherByUserId(userId);
+    if (!teacher || !teacher.user?.is_active) {
+      throw new ForbiddenException(
+        'Tài khoản giáo viên không hợp lệ hoặc đã bị vô hiệu hóa',
+      );
+    }
+
+    const excludedOptionals = query.exclude
+      ? query.exclude
+          .split(',')
+          .map((k) => k.trim())
+          .filter(Boolean)
+      : [];
+
+    return buildExcelTemplate(excludedOptionals);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Import students from Excel
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Import students from an uploaded .xlsx buffer.
+   * Processes rows sequentially (not in parallel) to avoid deadlocks from
+   * the SELECT ... FOR UPDATE row lock inside addStudent's transaction.
+   */
+  async importStudents(
+    userId: number,
+    fileBuffer: Buffer,
+  ): Promise<ImportStudentsResponseDto> {
+    const start = Date.now();
+    this.logger.log(`[AUDIT] importStudents | user_id=${userId}`);
+
+    // Resolve context once outside loop to avoid redundant queries (Fix H3)
+    const { classId, codePrefix } = await this._resolveTeacherContext(userId);
+
+    // Parse Excel file (Fix C1 / expectedHeaders removed)
+    const parsedRows = await parseExcelBuffer(fileBuffer, this.prisma);
+
+    if (parsedRows.length > MAX_IMPORT_ROWS) {
+      throw new BadRequestException(
+        `File vượt quá giới hạn ${MAX_IMPORT_ROWS} học sinh mỗi lần import`,
+      );
+    }
+
+    const failedRows: FailedRowDto[] = [];
+    let successCount = 0;
+
+    // Sequential processing — avoids deadlock on classId row-level lock
+    for (const parsed of parsedRows) {
+      if (parsed.dto === null) {
+        // Validation error during parsing
+        failedRows.push({
+          row: parsed.rowIndex,
+          reason: parsed.error ?? 'Lỗi không xác định',
+        });
+        continue;
+      }
+
+      try {
+        await this._runAddStudentTransaction(classId, codePrefix, parsed.dto);
+        successCount++;
+      } catch (err) {
+        const reason =
+          err instanceof Error ? err.message : 'Lỗi không xác định';
+        failedRows.push({
+          row: parsed.rowIndex,
+          full_name: parsed.dto.full_name,
+          reason,
+        });
+        this.logger.warn(
+          `[AUDIT] importStudents | row=${parsed.rowIndex} failed | reason=${reason}`,
+        );
+      }
+    }
+
+    this.logger.log(
+      `[AUDIT] importStudents complete | total=${parsedRows.length} | success=${successCount} | failed=${failedRows.length} | elapsed=${Date.now() - start}ms`,
+    );
+
+    return {
+      message: `Import hoàn tất. Thành công: ${successCount}, Thất bại: ${failedRows.length}.`,
+      total_rows: parsedRows.length,
+      success_count: successCount,
+      failed_rows: failedRows,
+    };
   }
 }

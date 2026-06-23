@@ -2,12 +2,26 @@ import { Role } from "@/enums/role";
 import { Gender } from "@/enums/gender";
 import { StudentStatus } from "@/enums/student-status";
 
+export interface Province {
+  code: string;
+  name: string;
+  full_name: string;
+}
+
+export interface Ward {
+  code: string;
+  name: string;
+  full_name: string;
+  province_code: string;
+}
+
 export interface Address {
   id: number;
-  province: string;
-  district: string;
-  ward?: string | null;
+  province_code: string;
+  ward_code?: string | null;
   street?: string | null;
+  province?: Province | null;
+  ward?: Ward | null;
 }
 
 export interface Student {

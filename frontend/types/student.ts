@@ -27,19 +27,18 @@ export interface CreateStudentRequest {
   national_id?: string;
   parent_name?: string;
   parent_phone?: string;
-  province?: string;
-  district?: string;
-  ward?: string;
+  province_code?: string;
+  ward_code?: string;
   street?: string;
 }
 
 export interface CreateStudentResponse {
   message: string;
   data: {
-    class_student_id: number;
     student_id: number;
     student_code: string;
-    full_name: string;
+    username: string;
+    password_hint: string;
   };
 }
 

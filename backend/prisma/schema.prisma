@@ -82,18 +82,46 @@ model Teacher {
 }
 
 model Address {
-  id           Int         @id @default(autoincrement())
-  province     String
-  district     String
-  ward         String?
-  street       String?
-  address_type AddressType @default(PERMANENT)
-  created_at   DateTime    @default(now())
-  updated_at   DateTime    @updatedAt
-  student      Student?
-  teacher      Teacher?
+  id            Int         @id @default(autoincrement())
+  province_code String      @db.VarChar(20)
+  ward_code     String?     @db.VarChar(20)
+  street        String?
+  address_type  AddressType @default(PERMANENT)
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @updatedAt
+  student       Student?
+  teacher       Teacher?
+  province      Province    @relation(fields: [province_code], references: [code])
+  ward          Ward?       @relation(fields: [ward_code], references: [code])
 
   @@map("Addresses")
+}
+
+model Province {
+  code         String    @id @db.VarChar(20)
+  name         String    @db.VarChar(255)
+  name_en      String?   @db.VarChar(255)
+  full_name    String    @db.VarChar(255)
+  full_name_en String?   @db.VarChar(255)
+  code_name    String?   @db.VarChar(255)
+  addresses    Address[]
+  wards        Ward[]
+
+  @@map("provinces")
+}
+
+model Ward {
+  code          String    @id @db.VarChar(20)
+  name          String    @db.VarChar(255)
+  name_en       String?   @db.VarChar(255)
+  full_name     String?   @db.VarChar(255)
+  full_name_en  String?   @db.VarChar(255)
+  code_name     String?   @db.VarChar(255)
+  province_code String?   @db.VarChar(20)
+  province      Province? @relation(fields: [province_code], references: [code])
+  addresses     Address[]
+
+  @@map("wards")
 }
 
 model AcademicYear {

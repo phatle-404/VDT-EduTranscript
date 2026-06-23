@@ -1,5 +1,3 @@
-export enum UserRole {
-  ADMIN = 'ADMIN',
-  TEACHER = 'TEACHER',
-  STUDENT = 'STUDENT',
-}
+import { UserRole } from '@prisma/client';
+
+export { UserRole };

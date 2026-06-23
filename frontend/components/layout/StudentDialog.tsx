@@ -39,7 +39,7 @@ import { Gender, getAllGenders, getGenderLabel } from "@/enums/gender";
 import { getClassStudentStatusBadge } from "@/enums/class-student-statuses";
 import { studentSchema, StudentFormData } from "@/schemas/student";
 import { studentService } from "@/services/student";
-import { StudentInClass, CreateStudentRequest } from "@/types";
+import { StudentInClass, CreateStudentRequest, Address } from "@/types";
 import { Ethnicity, getEthnicityLabel, getAllEthnicities } from "@/enums/ethnicity";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
@@ -51,23 +51,20 @@ interface Province {
   name: string;
 }
 
-interface District {
-  code: number;
-  name: string;
-}
-
 interface Ward {
-  code: number;
+  code: string;
   name: string;
 }
 
 interface StudentWithDetails extends StudentInClass {
   phone?: string | null;
   national_id?: string | null;
-  province?: string | null;
-  district?: string | null;
-  ward?: string | null;
+  province_code?: string | null;
+  ward_code?: string | null;
   street?: string | null;
+  province?: string | null;
+  ward?: string | null;
+  address?: Address | null;
 }
 
 interface StudentDialogProps {
@@ -99,9 +96,8 @@ export default function StudentDialog({
     national_id: "",
     parent_name: "",
     parent_phone: "",
-    province: "",
-    district: "",
-    ward: "",
+    province_code: "",
+    ward_code: "",
     street: "",
   });
 
@@ -110,19 +106,15 @@ export default function StudentDialog({
 
   // Address states
   const [provinces, setProvinces] = React.useState<Province[]>([]);
-  const [districts, setDistricts] = React.useState<District[]>([]);
   const [wards, setWards] = React.useState<Ward[]>([]);
 
   const [provinceSearch, setProvinceSearch] = React.useState("");
-  const [districtSearch, setDistrictSearch] = React.useState("");
   const [wardSearch, setWardSearch] = React.useState("");
 
   const [selectedProvinceCode, setSelectedProvinceCode] = React.useState("");
-  const [selectedDistrictCode, setSelectedDistrictCode] = React.useState("");
   const [selectedWardCode, setSelectedWardCode] = React.useState("");
 
   const [openProvince, setOpenProvince] = React.useState(false);
-  const [openDistrict, setOpenDistrict] = React.useState(false);
   const [openWard, setOpenWard] = React.useState(false);
 
   const [isLoadingAddress, setIsLoadingAddress] = React.useState(false);
@@ -149,17 +141,14 @@ export default function StudentDialog({
           national_id: "",
           parent_name: "",
           parent_phone: "",
-          province: "",
-          district: "",
-          ward: "",
+          province_code: "",
+          ward_code: "",
           street: "",
         });
         setErrors({});
         setSelectedProvinceCode("");
-        setSelectedDistrictCode("");
         setSelectedWardCode("");
         setProvinceSearch("");
-        setDistrictSearch("");
         setWardSearch("");
         setEthnicitySearch(getEthnicityLabel(Ethnicity.KINH));
       } else if (detailedStudent) {
@@ -170,10 +159,9 @@ export default function StudentDialog({
         const nationalId = detailedStudent.national_id || "";
         const parentName = detailedStudent.parent_name || "";
         const parentPhone = detailedStudent.parent_phone || "";
-        const province = detailedStudent.province || "";
-        const district = detailedStudent.district || "";
-        const ward = detailedStudent.ward || "";
-        const street = detailedStudent.street || "";
+        const provinceCode = detailedStudent.province_code || detailedStudent.address?.province_code || "";
+        const wardCode = detailedStudent.ward_code || detailedStudent.address?.ward_code || "";
+        const street = detailedStudent.street || detailedStudent.address?.street || "";
 
         setFormData({
           full_name: detailedStudent.full_name || "",
@@ -184,9 +172,8 @@ export default function StudentDialog({
           national_id: nationalId,
           parent_name: parentName,
           parent_phone: parentPhone,
-          province,
-          district,
-          ward,
+          province_code: provinceCode,
+          ward_code: wardCode,
           street,
         });
         setErrors({});
@@ -203,10 +190,10 @@ export default function StudentDialog({
 
     const fetchProvinces = async () => {
       try {
-        const res = await fetch("https://provinces.open-api.vn/api/p/");
+        const res = await fetch("/api/v1/addresses/provinces");
         if (!res.ok) throw new Error("Failed to load provinces");
         const data = await res.json();
-        setProvinces(data);
+        setProvinces(data || []);
       } catch (err) {
         console.error("Lỗi tải danh sách tỉnh thành:", err);
         toast.error("Không thể kết nối dịch vụ địa chính. Bạn vẫn có thể tự nhập địa chỉ ở phần Địa chỉ chi tiết.");
@@ -215,32 +202,9 @@ export default function StudentDialog({
     fetchProvinces();
   }, [isOpen]);
 
-  // Tải quận huyện khi tỉnh thành thay đổi (using setTimeout to avoid eslint warning)
+  // Tải phường xã khi tỉnh thành thay đổi (using setTimeout to avoid eslint warning)
   React.useEffect(() => {
     if (!selectedProvinceCode) {
-      const timer = setTimeout(() => {
-        setDistricts([]);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-
-    const fetchDistricts = async () => {
-      try {
-        const res = await fetch(`https://provinces.open-api.vn/api/p/${selectedProvinceCode}?depth=2`);
-        if (!res.ok) throw new Error("Failed to load districts");
-        const data = await res.json();
-        setDistricts(data.districts || []);
-      } catch (err) {
-        console.error("Lỗi tải danh sách quận huyện:", err);
-        toast.error("Không thể tải danh sách quận/huyện. Bạn vẫn có thể nhập thủ công ở phần Địa chỉ chi tiết.");
-      }
-    };
-    fetchDistricts();
-  }, [selectedProvinceCode]);
-
-  // Tải phường xã khi quận huyện thay đổi (using setTimeout to avoid eslint warning)
-  React.useEffect(() => {
-    if (!selectedDistrictCode) {
       const timer = setTimeout(() => {
         setWards([]);
       }, 0);
@@ -249,17 +213,17 @@ export default function StudentDialog({
 
     const fetchWards = async () => {
       try {
-        const res = await fetch(`https://provinces.open-api.vn/api/d/${selectedDistrictCode}?depth=2`);
+        const res = await fetch(`/api/v1/addresses/provinces/${selectedProvinceCode}/wards`);
         if (!res.ok) throw new Error("Failed to load wards");
         const data = await res.json();
-        setWards(data.wards || []);
+        setWards(data || []);
       } catch (err) {
         console.error("Lỗi tải danh sách phường xã:", err);
         toast.error("Không thể tải danh sách phường/xã. Bạn vẫn có thể nhập thủ công ở phần Địa chỉ chi tiết.");
       }
     };
     fetchWards();
-  }, [selectedDistrictCode]);
+  }, [selectedProvinceCode]);
 
   // Đồng bộ địa chính khi xem/sửa thông tin học sinh hiện tại
   React.useEffect(() => {
@@ -268,46 +232,30 @@ export default function StudentDialog({
     const syncAddress = async () => {
       setIsLoadingAddress(true);
       try {
-        const provName = detailedStudent.province || "";
-        const distName = detailedStudent.district || "";
-        const wardName = detailedStudent.ward || "";
+        const provCode = detailedStudent.province_code || detailedStudent.address?.province_code || "";
+        const wardCode = detailedStudent.ward_code || detailedStudent.address?.ward_code || "";
 
         // Tìm province
         const matchedProv = provinces.find(
-          (p) => p.name.toLowerCase() === provName.toLowerCase()
+          (p) => String(p.code) === String(provCode)
         );
         if (matchedProv) {
           setSelectedProvinceCode(String(matchedProv.code));
           setProvinceSearch(matchedProv.name);
 
-          // Fetch districts
-          const resDist = await fetch(`https://provinces.open-api.vn/api/p/${matchedProv.code}?depth=2`);
-          const distData = await resDist.json();
-          const listDist: District[] = distData.districts || [];
-          setDistricts(listDist);
+          // Fetch wards directly
+          const resWard = await fetch(`/api/v1/addresses/provinces/${matchedProv.code}/wards`);
+          const wardData = await resWard.json();
+          const listWard: Ward[] = wardData || [];
+          setWards(listWard);
 
-          // Tìm district
-          const matchedDist = listDist.find(
-            (d) => d.name.toLowerCase() === distName.toLowerCase()
+          // Tìm ward
+          const matchedWard = listWard.find(
+            (w) => String(w.code) === String(wardCode)
           );
-          if (matchedDist) {
-            setSelectedDistrictCode(String(matchedDist.code));
-            setDistrictSearch(matchedDist.name);
-
-            // Fetch wards
-            const resWard = await fetch(`https://provinces.open-api.vn/api/d/${matchedDist.code}?depth=2`);
-            const wardData = await resWard.json();
-            const listWard: Ward[] = wardData.wards || [];
-            setWards(listWard);
-
-            // Tìm ward
-            const matchedWard = listWard.find(
-              (w) => w.name.toLowerCase() === wardName.toLowerCase()
-            );
-            if (matchedWard) {
-              setSelectedWardCode(String(matchedWard.code));
-              setWardSearch(matchedWard.name);
-            }
+          if (matchedWard) {
+            setSelectedWardCode(String(matchedWard.code));
+            setWardSearch(matchedWard.name);
           }
         }
       } catch (err) {
@@ -326,12 +274,6 @@ export default function StudentDialog({
       p.name.toLowerCase().includes(provinceSearch.toLowerCase())
     );
   }, [provinces, provinceSearch]);
-
-  const filteredDistricts = React.useMemo(() => {
-    return districts.filter((d) =>
-      d.name.toLowerCase().includes(districtSearch.toLowerCase())
-    );
-  }, [districts, districtSearch]);
 
   const filteredWards = React.useMemo(() => {
     return wards.filter((w) =>
@@ -353,31 +295,13 @@ export default function StudentDialog({
     setProvinceSearch(pName);
     setFormData((prev) => ({
       ...prev,
-      province: pName,
-      district: "",
-      ward: "",
+      province_code: code,
+      ward_code: "",
     }));
     // Reset inputs
-    setSelectedDistrictCode("");
-    setSelectedWardCode("");
-    setDistrictSearch("");
-    setWardSearch("");
-    setErrors((prev) => ({ ...prev, province: undefined }));
-  };
-
-  const handleDistrictSelect = (code: string | null) => {
-    if (code === null) return;
-    setSelectedDistrictCode(code);
-    const dName = districts.find((d) => String(d.code) === code)?.name || "";
-    setDistrictSearch(dName);
-    setFormData((prev) => ({
-      ...prev,
-      district: dName,
-      ward: "",
-    }));
     setSelectedWardCode("");
     setWardSearch("");
-    setErrors((prev) => ({ ...prev, district: undefined }));
+    setErrors((prev) => ({ ...prev, province_code: undefined }));
   };
 
   const handleWardSelect = (code: string | null) => {
@@ -387,9 +311,9 @@ export default function StudentDialog({
     setWardSearch(wName);
     setFormData((prev) => ({
       ...prev,
-      ward: wName,
+      ward_code: code,
     }));
-    setErrors((prev) => ({ ...prev, ward: undefined }));
+    setErrors((prev) => ({ ...prev, ward_code: undefined }));
   };
 
   // Numeric input key down handler to allow only digits
@@ -454,9 +378,8 @@ export default function StudentDialog({
         national_id: formData.national_id || undefined,
         parent_name: formData.parent_name || undefined,
         parent_phone: formData.parent_phone || undefined,
-        province: formData.province || undefined,
-        district: formData.district || undefined,
-        ward: formData.ward || undefined,
+        province_code: formData.province_code || undefined,
+        ward_code: formData.ward_code || undefined,
         street: formData.street || undefined,
       };
 
@@ -639,15 +562,11 @@ export default function StudentDialog({
                 <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-muted-foreground font-bold uppercase">Tỉnh / Thành phố</span>
-                    <p className="font-semibold">{detailedStudent.province || "—"}</p>
-                  </div>
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase">Quận / Huyện</span>
-                    <p className="font-semibold">{detailedStudent.district || "—"}</p>
+                    <p className="font-semibold">{detailedStudent.province || detailedStudent.address?.province?.name || "—"}</p>
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-muted-foreground font-bold uppercase">Phường / Xã</span>
-                    <p className="font-semibold">{detailedStudent.ward || "—"}</p>
+                    <p className="font-semibold">{detailedStudent.ward || detailedStudent.address?.ward?.name || "—"}</p>
                   </div>
                 </div>
                 <div className="border-t border-border/30 pt-2 space-y-0.5">
@@ -902,7 +821,7 @@ export default function StudentDialog({
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Tỉnh / Thành phố */}
                       <div className="space-y-1.5 flex flex-col">
                         <Label className="text-xs font-bold text-foreground">
@@ -939,44 +858,6 @@ export default function StudentDialog({
                         </Combobox>
                       </div>
 
-                      {/* Quận / Huyện */}
-                      <div className="space-y-1.5 flex flex-col">
-                        <Label className="text-xs font-bold text-foreground">
-                          Quận / Huyện
-                        </Label>
-                        <Combobox
-                          value={selectedDistrictCode}
-                          onValueChange={handleDistrictSelect}
-                          open={openDistrict}
-                          onOpenChange={setOpenDistrict}
-                          disabled={!selectedProvinceCode}
-                        >
-                          <ComboboxInput
-                            placeholder={selectedProvinceCode ? "Gõ để tìm kiếm..." : "Chọn Tỉnh/Thành phố trước"}
-                            value={districtSearch}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDistrictSearch(e.target.value)}
-                            showTrigger
-                            showClear={!!selectedDistrictCode}
-                            disabled={!selectedProvinceCode}
-                            className="h-9 w-full rounded-sm border-border text-xs disabled:opacity-50"
-                          />
-                          <ComboboxContent className="w-56 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
-                            <ComboboxList>
-                              {filteredDistricts.map((d) => (
-                                <ComboboxItem key={d.code} value={String(d.code)} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
-                                  {d.name}
-                                </ComboboxItem>
-                              ))}
-                              {filteredDistricts.length === 0 && (
-                                <ComboboxEmpty className="p-2 text-center text-xs text-muted-foreground">
-                                  Không tìm thấy quận huyện
-                                </ComboboxEmpty>
-                              )}
-                            </ComboboxList>
-                          </ComboboxContent>
-                        </Combobox>
-                      </div>
-
                       {/* Phường / Xã */}
                       <div className="space-y-1.5 flex flex-col">
                         <Label className="text-xs font-bold text-foreground">
@@ -987,15 +868,15 @@ export default function StudentDialog({
                           onValueChange={handleWardSelect}
                           open={openWard}
                           onOpenChange={setOpenWard}
-                          disabled={!selectedDistrictCode}
+                          disabled={!selectedProvinceCode}
                         >
                           <ComboboxInput
-                            placeholder={selectedDistrictCode ? "Gõ để tìm kiếm..." : "Chọn Quận/Huyện trước"}
+                            placeholder={selectedProvinceCode ? "Gõ để tìm kiếm..." : "Chọn Tỉnh/Thành phố trước"}
                             value={wardSearch}
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWardSearch(e.target.value)}
                             showTrigger
                             showClear={!!selectedWardCode}
-                            disabled={!selectedDistrictCode}
+                            disabled={!selectedProvinceCode}
                             className="h-9 w-full rounded-sm border-border text-xs disabled:opacity-50"
                           />
                           <ComboboxContent className="w-56 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
