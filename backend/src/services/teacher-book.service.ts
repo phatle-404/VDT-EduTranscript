@@ -25,8 +25,9 @@ import {
   ExportTemplateQueryDto,
   ImportStudentsResponseDto,
   FailedRowDto,
+  StudentDetailResponseDto,
+  UpdateStudentDto,
 } from '../dtos/teacher-book.dto';
-import { maskPhone } from '../common/utils/mask.util';
 import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
 import {
   buildExcelTemplate,
@@ -219,7 +220,7 @@ export class TeacherBookService {
       ethnicity: cs.student.ethnicity,
       class_student_status: cs.status,
       parent_name: cs.student.parent_name,
-      parent_phone: maskPhone(decrypt(cs.student.parent_phone)),
+      parent_phone: decrypt(cs.student.parent_phone),
       image_url: cs.student.image_url,
       enrolled_date: cs.enrolled_date,
       end_date: cs.end_date,
@@ -574,5 +575,275 @@ export class TeacherBookService {
       success_count: successCount,
       failed_rows: failedRows,
     };
+  }
+
+  /**
+   * Lấy chi tiết thông tin của một học sinh trong lớp chủ nhiệm
+   */
+  async getStudentClassDetail(
+    userId: number,
+    classStudentId: number,
+  ): Promise<StudentDetailResponseDto> {
+    this.logger.log(
+      `[AUDIT] Bắt đầu lấy chi tiết học sinh class_student_id=${classStudentId} cho user_id=${userId}`,
+    );
+
+    const { classId } = await this._resolveTeacherContext(userId);
+
+    const classStudent = await this.teacherBookRepository.findClassStudentById(
+      classStudentId,
+      classId,
+    );
+
+    if (!classStudent) {
+      this.logger.warn(
+        `[AUDIT] Không tìm thấy học sinh class_student_id=${classStudentId} thuộc class_id=${classId}`,
+      );
+      throw new ForbiddenException(
+        'Không có quyền truy cập thông tin học sinh này hoặc học sinh không tồn tại',
+      );
+    }
+
+    const { student } = classStudent;
+
+    return {
+      class_student_id: classStudent.id,
+      student_id: student.id,
+      student_code: student.student_code,
+      full_name: student.full_name,
+      gender: student.gender,
+      date_of_birth: student.date_of_birth,
+      ethnicity: student.ethnicity,
+      national_id: student.national_id ? decrypt(student.national_id) : null,
+      phone: student.phone ? decrypt(student.phone) : null,
+      image_url: student.image_url,
+      class_student_status: classStudent.status,
+      enrolled_date: classStudent.enrolled_date,
+      end_date: classStudent.end_date,
+      parent_name: student.parent_name,
+      parent_phone: student.parent_phone ? decrypt(student.parent_phone) : null,
+      province_code: student.address?.province_code || null,
+      ward_code: student.address?.ward_code || null,
+      province: student.address?.province?.name || null,
+      ward: student.address?.ward?.name || null,
+      street: student.address?.street || null,
+    };
+  }
+
+  /**
+   * Cập nhật thông tin học sinh trong lớp chủ nhiệm (GVCN)
+   */
+  async updateStudentInfo(
+    userId: number,
+    classStudentId: number,
+    dto: UpdateStudentDto,
+  ): Promise<{ message: string; data: { class_student_id: number } }> {
+    this.logger.log(
+      `[AUDIT] Bắt đầu cập nhật học sinh class_student_id=${classStudentId} cho user_id=${userId}`,
+    );
+
+    const { classId } = await this._resolveTeacherContext(userId);
+
+    const classStudent = await this.teacherBookRepository.findClassStudentById(
+      classStudentId,
+      classId,
+    );
+
+    if (!classStudent) {
+      this.logger.warn(
+        `[AUDIT] Không tìm thấy học sinh class_student_id=${classStudentId} thuộc class_id=${classId}`,
+      );
+      throw new ForbiddenException(
+        'Không có quyền chỉnh sửa thông tin học sinh này hoặc học sinh không tồn tại',
+      );
+    }
+
+    const { student } = classStudent;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Kiểm tra trùng CCCD nếu có thay đổi
+      if (dto.national_id) {
+        const nationalIdHash = hashBlindIndex(dto.national_id);
+        if (nationalIdHash) {
+          const existingStudent =
+            await this.teacherBookRepository.findStudentByNationalId(
+              nationalIdHash,
+              tx,
+            );
+          if (existingStudent && existingStudent.id !== student.id) {
+            throw new ConflictException(
+              'Học sinh có số CCCD này đã tồn tại trên hệ thống',
+            );
+          }
+        }
+      }
+
+      // 2. Xử lý logic Địa chỉ (Address)
+      let newAddressId: number | null = null;
+      const currentAddress = student.address;
+
+      const hasAddressInput =
+        dto.province_code !== undefined ||
+        dto.ward_code !== undefined ||
+        dto.street !== undefined;
+
+      if (hasAddressInput) {
+        const provinceCodeVal =
+          dto.province_code !== undefined
+            ? dto.province_code
+            : (currentAddress?.province_code ?? null);
+        const wardCodeVal =
+          dto.ward_code !== undefined
+            ? dto.ward_code
+            : (currentAddress?.ward_code ?? null);
+        const streetVal =
+          dto.street !== undefined
+            ? dto.street
+            : (currentAddress?.street ?? null);
+
+        const isAddressEmpty = !provinceCodeVal || provinceCodeVal.trim() === '';
+
+        if (isAddressEmpty) {
+          // Trường hợp xoá địa chỉ: set address_id = null trên student, rồi xoá address record cũ
+          if (currentAddress) {
+            await this.teacherBookRepository.updateStudent(
+              student.id,
+              { address_id: null },
+              tx,
+            );
+            await this.teacherBookRepository.deleteAddress(
+              currentAddress.id,
+              tx,
+            );
+          }
+        } else {
+          // Nếu có thông tin địa chỉ, kiểm tra xem có thiếu province_code không
+          if (!provinceCodeVal || provinceCodeVal.trim() === '') {
+            throw new BadRequestException(
+              'Địa chỉ phải có đầy đủ thông tin Tỉnh/Thành phố',
+            );
+          }
+
+          // Kiểm tra xem tỉnh thành có tồn tại trong database không
+          const provinceExists = await tx.province.findUnique({
+            where: { code: provinceCodeVal },
+          });
+          if (!provinceExists) {
+            throw new BadRequestException('Mã Tỉnh/Thành phố không tồn tại');
+          }
+
+          if (wardCodeVal && wardCodeVal.trim() !== '') {
+            // Kiểm tra xem phường xã có tồn tại trong database không
+            const wardExists = await tx.ward.findUnique({
+              where: { code: wardCodeVal },
+            });
+            if (!wardExists) {
+              throw new BadRequestException('Mã Phường/Xã không tồn tại');
+            }
+            if (wardExists.province_code !== provinceCodeVal) {
+              throw new BadRequestException('Phường/Xã không thuộc Tỉnh/Thành phố đã chọn');
+            }
+          }
+
+          if (currentAddress) {
+            // Cập nhật địa chỉ hiện tại
+            await this.teacherBookRepository.updateAddress(
+              currentAddress.id,
+              {
+                province_code: provinceCodeVal,
+                ward_code: wardCodeVal || null,
+                street: streetVal ? streetVal.trim() : null,
+              },
+              tx,
+            );
+          } else {
+            // Tạo địa chỉ mới
+            const newAddress = await this.teacherBookRepository.createAddress(
+              {
+                province_code: provinceCodeVal,
+                ward_code: wardCodeVal || null,
+                street: streetVal ? streetVal.trim() : null,
+                address_type: 'PERMANENT',
+              },
+              tx,
+            );
+            newAddressId = newAddress.id;
+          }
+        }
+      }
+
+      // 3. Chuẩn bị data cập nhật Student
+      const studentUpdateData: Prisma.StudentUncheckedUpdateInput = {};
+
+      if (dto.full_name !== undefined) {
+        studentUpdateData.full_name = dto.full_name;
+      }
+      if (dto.gender !== undefined) {
+        studentUpdateData.gender = dto.gender;
+      }
+      if (dto.date_of_birth !== undefined) {
+        studentUpdateData.date_of_birth = dto.date_of_birth;
+      }
+      if (dto.ethnicity !== undefined) {
+        studentUpdateData.ethnicity = dto.ethnicity;
+      }
+      if (dto.parent_name !== undefined) {
+        studentUpdateData.parent_name = dto.parent_name;
+      }
+
+      // SĐT phụ huynh
+      if (dto.parent_phone !== undefined) {
+        if (dto.parent_phone === null || dto.parent_phone.trim() === '') {
+          studentUpdateData.parent_phone = null;
+          studentUpdateData.parent_phone_hash = null;
+        } else {
+          studentUpdateData.parent_phone = encrypt(dto.parent_phone);
+          studentUpdateData.parent_phone_hash = hashBlindIndex(
+            dto.parent_phone,
+          );
+        }
+      }
+
+      // Số điện thoại học sinh
+      if (dto.phone !== undefined) {
+        if (dto.phone === null || dto.phone.trim() === '') {
+          studentUpdateData.phone = null;
+          studentUpdateData.phone_hash = null;
+        } else {
+          studentUpdateData.phone = encrypt(dto.phone);
+          studentUpdateData.phone_hash = hashBlindIndex(dto.phone);
+        }
+      }
+
+      // CCCD học sinh
+      if (dto.national_id !== undefined) {
+        if (dto.national_id === null || dto.national_id.trim() === '') {
+          studentUpdateData.national_id = null;
+          studentUpdateData.national_id_hash = null;
+        } else {
+          studentUpdateData.national_id = encrypt(dto.national_id);
+          studentUpdateData.national_id_hash = hashBlindIndex(dto.national_id);
+        }
+      }
+
+      if (newAddressId) {
+        studentUpdateData.address_id = newAddressId;
+      }
+
+      if (Object.keys(studentUpdateData).length > 0) {
+        await this.teacherBookRepository.updateStudent(
+          student.id,
+          studentUpdateData,
+          tx,
+        );
+      }
+
+      return {
+        message: 'Cập nhật thông tin học sinh thành công.',
+        data: {
+          class_student_id: classStudentId,
+        },
+      };
+    });
   }
 }

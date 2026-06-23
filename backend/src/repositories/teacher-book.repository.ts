@@ -136,17 +136,18 @@ export class TeacherBookRepository {
     const studentFilter: Prisma.StudentWhereInput = {
       deleted_at: null,
       ...(query.gender && { gender: query.gender }),
-      ...(query.search && {
-        OR: [
-          { full_name: { contains: query.search, mode: 'insensitive' } },
-          { student_code: { contains: query.search, mode: 'insensitive' } },
-        ],
+      ...(query.student_code && {
+        student_code: { contains: query.student_code, mode: 'insensitive' },
       }),
+      ...(query.full_name && {
+        full_name: { contains: query.full_name, mode: 'insensitive' },
+      }),
+      ...(query.ethnicity && { ethnicity: query.ethnicity }),
     };
 
     const baseWhere: Prisma.ClassStudentWhereInput = {
       class_id: classId,
-      ...(Object.keys(studentFilter).length > 0 && { student: studentFilter }),
+      ...(Object.keys(studentFilter).length > 1 && { student: studentFilter }),
     };
 
     const where: Prisma.ClassStudentWhereInput = {
@@ -286,5 +287,66 @@ export class TeacherBookRepository {
     tx: Prisma.TransactionClient,
   ) {
     return tx.classStudent.create({ data });
+  }
+
+  /**
+   * Tìm kiếm class student theo ID học sinh trong lớp và ID lớp
+   */
+  async findClassStudentById(classStudentId: number, classId: number) {
+    return this.prisma.classStudent.findFirst({
+      where: {
+        id: classStudentId,
+        class_id: classId,
+      },
+      include: {
+        student: {
+          include: {
+            address: {
+              include: {
+                province: true,
+                ward: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Cập nhật hồ sơ Học sinh
+   */
+  async updateStudent(
+    studentId: number,
+    data: Prisma.StudentUncheckedUpdateInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.student.update({
+      where: { id: studentId },
+      data,
+    });
+  }
+
+  /**
+   * Cập nhật Địa chỉ
+   */
+  async updateAddress(
+    addressId: number,
+    data: Prisma.AddressUncheckedUpdateInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.address.update({
+      where: { id: addressId },
+      data,
+    });
+  }
+
+  /**
+   * Xoá Địa chỉ
+   */
+  async deleteAddress(addressId: number, tx: Prisma.TransactionClient) {
+    return tx.address.delete({
+      where: { id: addressId },
+    });
   }
 }

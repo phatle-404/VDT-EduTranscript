@@ -53,7 +53,6 @@ import {
   SortAsc,
   SortDesc,
   ArrowUpDown,
-  Eye,
   Users,
   Trash2,
   ChevronDown,
@@ -63,7 +62,7 @@ import {
   XCircle,
   RefreshCw,
 } from "lucide-react";
-import { Gender, getGenderLabel, getAllGenders } from "@/enums/gender";
+import { Gender, getGenderLabel } from "@/enums/gender";
 import {
   ClassStudentStatus,
   getClassStudentStatusBadge,
@@ -72,7 +71,17 @@ import { cn } from "@/lib/utils";
 import { studentService } from "@/services";
 import { GetStudentsResponse, StudentInClass } from "@/types";
 import StudentDialog from "@/components/layout/StudentDialog";
-import { getEthnicityLabel } from "@/enums/ethnicity";
+import { Ethnicity, getEthnicityLabel, getAllEthnicities } from "@/enums/ethnicity";
+import Link from "next/link";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+} from "@/components/ui/combobox";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function getInitials(name: string): string {
@@ -99,6 +108,7 @@ function TableRowSkeleton() {
       </TableCell>
       <TableCell><Skeleton className="h-4 w-10 rounded-sm" /></TableCell>
       <TableCell><Skeleton className="h-4 w-12 rounded-sm" /></TableCell>
+      <TableCell><Skeleton className="h-4 w-12 rounded-sm" /></TableCell>
       <TableCell className="py-2.5">
         <div className="space-y-1.5 max-w-[140px]">
           <Skeleton className="h-3.5 w-full rounded-sm" />
@@ -106,7 +116,6 @@ function TableRowSkeleton() {
         </div>
       </TableCell>
       <TableCell><Skeleton className="h-5 w-20 rounded-sm" /></TableCell>
-      <TableCell className="text-center"><Skeleton className="h-7 w-7 rounded-[4px] mx-auto" /></TableCell>
     </TableRow>
   );
 }
@@ -140,9 +149,23 @@ export default function ManageStudentPage() {
   const [selectedStudentIds, setSelectedStudentIds] = React.useState<number[]>([]);
 
   // Filter nhanh
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [debouncedSearch, setDebouncedSearch] = React.useState("");
+  const [fullNameQuery, setFullNameQuery] = React.useState("");
+  const [debouncedFullName, setDebouncedFullName] = React.useState("");
+  const [studentCodeQuery, setStudentCodeQuery] = React.useState("");
+  const [debouncedStudentCode, setDebouncedStudentCode] = React.useState("");
   const [genderFilter, setGenderFilter] = React.useState("ALL");
+  const [ethnicityFilter, setEthnicityFilter] = React.useState("ALL");
+  const [ethnicitySearch, setEthnicitySearch] = React.useState("Tất cả");
+
+  const filteredEthnicitiesForFilter = React.useMemo(() => {
+    if (!ethnicitySearch || ethnicitySearch === "Tất cả") {
+      return getAllEthnicities();
+    }
+    return getAllEthnicities().filter((eth) =>
+      eth.label.toLowerCase().includes(ethnicitySearch.toLowerCase())
+    );
+  }, [ethnicitySearch]);
+
   const [statusFilter, setStatusFilter] = React.useState<ClassStudentStatus>(
     ClassStudentStatus.ACTIVE
   );
@@ -170,11 +193,12 @@ export default function ManageStudentPage() {
   // Debounce search query
   React.useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
+      setDebouncedFullName(fullNameQuery);
+      setDebouncedStudentCode(studentCodeQuery);
       setCurrentPage(1); // Quay về trang 1 khi gõ tìm kiếm
     }, 450);
     return () => clearTimeout(handler);
-  }, [searchQuery]);
+  }, [fullNameQuery, studentCodeQuery]);
 
   // Gọi API tải dữ liệu học sinh
   const fetchStudents = React.useCallback(async () => {
@@ -186,7 +210,9 @@ export default function ManageStudentPage() {
       const response = await studentService.getStudents({
         page_no: currentPage,
         page_size: pageSize,
-        search: debouncedSearch || undefined,
+        student_code: debouncedStudentCode || undefined,
+        full_name: debouncedFullName || undefined,
+        ethnicity: ethnicityFilter === "ALL" ? undefined : (ethnicityFilter as Ethnicity),
         gender: genderFilter === "ALL" ? undefined : (genderFilter as Gender),
         class_student_status: statusFilter,
         sort_by: sortField,
@@ -206,7 +232,7 @@ export default function ManageStudentPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, pageSize, debouncedSearch, genderFilter, statusFilter, sortField, sortDir]);
+  }, [currentPage, pageSize, debouncedStudentCode, debouncedFullName, ethnicityFilter, genderFilter, statusFilter, sortField, sortDir]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -244,8 +270,10 @@ export default function ManageStudentPage() {
     (apiData.count_active ?? 0) === 0 &&
     (apiData.count_transferred ?? 0) === 0 &&
     (apiData.count_withdrawn ?? 0) === 0 &&
-    !debouncedSearch &&
-    genderFilter === "ALL";
+    !debouncedFullName &&
+    !debouncedStudentCode &&
+    genderFilter === "ALL" &&
+    ethnicityFilter === "ALL";
 
   const pageRange = React.useMemo((): (number | "ellipsis")[] => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -486,39 +514,92 @@ export default function ManageStudentPage() {
           {/* ── Filter Bar ─────────────────────────────────── */}
           <Card className="rounded-sm border border-border bg-card shadow-none">
             <CardContent className="p-4 space-y-4">
-              <div className="flex flex-col md:flex-row gap-3">
-                <div className="relative flex-1">
+              <div className="flex flex-col md:flex-row md:items-center gap-4 flex-wrap">
+                {/* Tìm theo họ tên */}
+                <div className="relative flex-1 min-w-[200px]">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                   <Input
-                    id="student-search"
-                    placeholder="Tìm kiếm theo mã số hoặc tên học sinh..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    id="student-name-search"
+                    placeholder="Tìm theo họ và tên..."
+                    value={fullNameQuery}
+                    onChange={(e) => setFullNameQuery(e.target.value)}
                     className="pl-9 h-9 text-xs rounded-sm border-border bg-background/50 hover:bg-background focus:bg-background focus:ring-1 focus:ring-ring transition-all font-medium"
                   />
                 </div>
 
+                {/* Tìm theo mã học sinh */}
+                <div className="relative flex-1 min-w-[150px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="student-code-search"
+                    placeholder="Tìm theo mã học sinh..."
+                    value={studentCodeQuery}
+                    onChange={(e) => setStudentCodeQuery(e.target.value)}
+                    className="pl-9 h-9 text-xs rounded-sm border-border bg-background/50 hover:bg-background focus:bg-background focus:ring-1 focus:ring-ring transition-all font-medium"
+                  />
+                </div>
+
+                {/* Bộ lọc Dân tộc (Combobox) */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">Giới tính:</span>
-                  <Select
-                    value={genderFilter}
-                    onValueChange={(v) => {
-                      if (v) {
-                        setGenderFilter(v);
-                        setCurrentPage(1);
-                      }
+                  <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">Dân tộc:</span>
+                  <Combobox
+                    value={ethnicityFilter}
+                    onValueChange={(val) => {
+                      const selectedVal = val || "ALL";
+                      setEthnicityFilter(selectedVal);
+                      setEthnicitySearch(selectedVal === "ALL" ? "Tất cả" : getEthnicityLabel(selectedVal as Ethnicity));
+                      setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className="w-32 rounded-sm border-border bg-background hover:bg-secondary h-9 text-xs focus:ring-1 focus:ring-ring transition-all font-medium cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL" className="text-xs">Tất cả</SelectItem>
-                      {getAllGenders().map((g) => (
-                        <SelectItem key={g.value} value={g.value} className="text-xs">{g.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <ComboboxInput
+                      placeholder="Chọn dân tộc..."
+                      value={ethnicitySearch}
+                      onChange={(e) => setEthnicitySearch(e.target.value)}
+                      showClear={true}
+                      className="w-40 rounded-sm border-border bg-background hover:bg-secondary h-9 text-xs focus-within:ring-1 focus-within:ring-ring font-medium"
+                    />
+                    <ComboboxContent className="w-40 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
+                      <ComboboxList>
+                        <ComboboxItem value="ALL" className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">Tất cả</ComboboxItem>
+                        {filteredEthnicitiesForFilter.map((eth) => (
+                          <ComboboxItem key={eth.value} value={eth.value} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
+                            {eth.label}
+                          </ComboboxItem>
+                        ))}
+                        {filteredEthnicitiesForFilter.length === 0 && (
+                          <ComboboxEmpty className="p-2 text-center text-xs text-muted-foreground">
+                            Không tìm thấy
+                          </ComboboxEmpty>
+                        )}
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                </div>
+
+                {/* Bộ lọc Giới tính (RadioGroup) */}
+                <div className="flex items-center gap-3 bg-secondary/10 px-3 py-1 rounded-sm border border-border/50 h-9">
+                  <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">Giới tính:</span>
+                  <RadioGroup
+                    value={genderFilter}
+                    onValueChange={(val) => {
+                      setGenderFilter(val);
+                      setCurrentPage(1);
+                    }}
+                    className="flex items-center gap-4"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <RadioGroupItem value="ALL" id="gender-all" />
+                      <label htmlFor="gender-all" className="text-xs font-semibold cursor-pointer select-none">Tất cả</label>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <RadioGroupItem value="MALE" id="gender-male" />
+                      <label htmlFor="gender-male" className="text-xs font-semibold cursor-pointer select-none">Nam</label>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <RadioGroupItem value="FEMALE" id="gender-female" />
+                      <label htmlFor="gender-female" className="text-xs font-semibold cursor-pointer select-none">Nữ</label>
+                    </div>
+                  </RadioGroup>
                 </div>
               </div>
             </CardContent>
@@ -626,7 +707,6 @@ export default function ManageStudentPage() {
                       <TableHead className="w-24 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Dân tộc</TableHead>
                       <TableHead className="w-56 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Thông tin Phụ huynh</TableHead>
                       <TableHead className="w-32 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">Trạng thái lớp</TableHead>
-                      <TableHead className="w-16 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">Xem</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs text-foreground">
@@ -636,7 +716,7 @@ export default function ManageStudentPage() {
                       ))
                     ) : studentsList.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="h-48 text-center bg-card">
+                        <TableCell colSpan={9} className="h-48 text-center bg-card">
                           <div className="flex flex-col items-center gap-2.5 text-muted-foreground py-6">
                             <Users className="h-10 w-10 text-muted-foreground/30" />
                             <p className="text-sm font-semibold">Không tìm thấy học sinh</p>
@@ -679,9 +759,12 @@ export default function ManageStudentPage() {
                                   </AvatarFallback>
                                 </Avatar>
                                 <div className="min-w-0">
-                                  <p className="font-bold text-foreground hover:text-primary transition-colors cursor-pointer truncate">
+                                  <Link
+                                    href={`/teacher/teacher-book/manage-student/${student.class_student_id}`}
+                                    className="font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer truncate block"
+                                  >
                                     {student.full_name}
-                                  </p>
+                                  </Link>
                                 </div>
                               </div>
                             </TableCell>
@@ -694,17 +777,6 @@ export default function ManageStudentPage() {
                             </TableCell>
                             <TableCell>
                               {getClassStudentStatusBadge(student.class_student_status)}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 rounded-[4px] bg-secondary/80 hover:bg-primary hover:text-primary-foreground border border-border active:scale-[0.9] transition-all cursor-pointer shadow-sm"
-                                aria-label={`Xem hồ sơ ${student.full_name}`}
-                                onClick={() => setStudentDialogState({ isOpen: true, mode: "view", student })}
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </Button>
                             </TableCell>
                           </TableRow>
                         );
