@@ -349,6 +349,7 @@ enum StudentStatus {
 enum SemesterName {
   SEMESTER_1
   SEMESTER_2
+  SEMESTER_3
 }
 
 enum EvaluationType {

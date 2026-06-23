@@ -14,6 +14,7 @@ export const studentService = {
     );
     return response.data;
   },
+  
   addStudent: async (data: CreateStudentRequest): Promise<CreateStudentResponse> => {
     const response = await axiosInstance.post<CreateStudentResponse>(
       API_ROUTES.TEACHER_BOOK.STUDENTS,
@@ -21,12 +22,14 @@ export const studentService = {
     );
     return response.data;
   },
+
   getStudentDetail: async (classStudentId: number): Promise<StudentDetail> => {
     const response = await axiosInstance.get<StudentDetail>(
       `${API_ROUTES.TEACHER_BOOK.STUDENTS}/${classStudentId}`
     );
     return response.data;
   },
+
   updateStudent: async (classStudentId: number, data: UpdateStudentRequest): Promise<StudentDetail> => {
     const response = await axiosInstance.patch<StudentDetail>(
       `${API_ROUTES.TEACHER_BOOK.STUDENTS}/${classStudentId}`,

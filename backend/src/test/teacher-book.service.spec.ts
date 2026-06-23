@@ -456,8 +456,8 @@ describe('TeacherBookService', () => {
             province_code: '01',
             ward_code: '00001',
             street: '123 Street',
-            province: { name: 'Hanoi' },
-            ward: { name: 'Dich Vong' },
+            province: { full_name: 'Hanoi' },
+            ward: { full_name: 'Dich Vong' },
           },
         },
       };

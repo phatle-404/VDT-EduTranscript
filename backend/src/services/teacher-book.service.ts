@@ -624,8 +624,8 @@ export class TeacherBookService {
       parent_phone: student.parent_phone ? decrypt(student.parent_phone) : null,
       province_code: student.address?.province_code || null,
       ward_code: student.address?.ward_code || null,
-      province: student.address?.province?.name || null,
-      ward: student.address?.ward?.name || null,
+      province: student.address?.province?.full_name || null,
+      ward: student.address?.ward?.full_name || null,
       street: student.address?.street || null,
     };
   }
@@ -701,7 +701,8 @@ export class TeacherBookService {
             ? dto.street
             : (currentAddress?.street ?? null);
 
-        const isAddressEmpty = !provinceCodeVal || provinceCodeVal.trim() === '';
+        const isAddressEmpty =
+          !provinceCodeVal || provinceCodeVal.trim() === '';
 
         if (isAddressEmpty) {
           // Trường hợp xoá địa chỉ: set address_id = null trên student, rồi xoá address record cũ
@@ -741,7 +742,9 @@ export class TeacherBookService {
               throw new BadRequestException('Mã Phường/Xã không tồn tại');
             }
             if (wardExists.province_code !== provinceCodeVal) {
-              throw new BadRequestException('Phường/Xã không thuộc Tỉnh/Thành phố đã chọn');
+              throw new BadRequestException(
+                'Phường/Xã không thuộc Tỉnh/Thành phố đã chọn',
+              );
             }
           }
 

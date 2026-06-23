@@ -1,4 +1,4 @@
-import { HomeroomClass } from "@/types";
+import { HomeroomClass, ImportResultResponse } from "@/types";
 import axiosInstance from "@/utils/axiosInstance";
 import { API_ROUTES } from "@/constants/route";
 
@@ -9,4 +9,30 @@ export const homeroomClassService = {
         );
         return response.data;
     },
+
+    exportTemplate: async (exclude: string): Promise<Blob> => {
+        const response = await axiosInstance.get(API_ROUTES.TEACHER_BOOK.EXPORT_TEMPLATE,
+            { 
+                params: { exclude },
+                responseType: 'blob',
+            }
+        );
+        return response.data;
+    },
+
+    importFile: async (file: File): Promise<ImportResultResponse> => {
+        const formData = new FormData();
+        formData.append('file', file); 
+
+        const response = await axiosInstance.post<ImportResultResponse>(
+            API_ROUTES.TEACHER_BOOK.IMPORT, 
+            formData,
+            {
+                headers: {
+                    'Content-Type': 'multipart/form-data', 
+                },
+            }
+        );
+        return response.data; 
+    }
 };
