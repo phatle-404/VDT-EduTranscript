@@ -1,6 +1,3 @@
-export enum StudentStatus {
-  ACTIVE = 'ACTIVE',
-  TRANSFERRED_OUT = 'TRANSFERRED_OUT',
-  DROPPED = 'DROPPED',
-  GRADUATED = 'GRADUATED',
-}
+import { StudentStatus } from '@prisma/client';
+
+export { StudentStatus };
