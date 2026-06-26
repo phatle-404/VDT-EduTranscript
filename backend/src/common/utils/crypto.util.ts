@@ -88,3 +88,34 @@ export function hashBlindIndex(text: string | null | undefined): string | null {
     .update(text)
     .digest('hex');
 }
+
+/**
+ * Chuẩn hóa số điện thoại: loại bỏ ký tự phi số, chuyển đầu số 84 thành 0, tự động thêm 0 nếu thiếu.
+ */
+export function normalizePhone(
+  phone: string | null | undefined,
+): string | null {
+  if (!phone) return null;
+  let cleaned = phone.replace(/\D/g, '');
+  if (cleaned.startsWith('84')) {
+    cleaned = '0' + cleaned.substring(2);
+  }
+  if (cleaned.length === 9) {
+    cleaned = '0' + cleaned;
+  }
+  return cleaned;
+}
+
+/**
+ * Chuẩn hóa số CCCD: loại bỏ ký tự phi số, tự động thêm 0 nếu thiếu.
+ */
+export function normalizeNationalId(
+  id: string | null | undefined,
+): string | null {
+  if (!id) return null;
+  let cleaned = id.replace(/\D/g, '');
+  if (cleaned.length === 11) {
+    cleaned = '0' + cleaned;
+  }
+  return cleaned;
+}

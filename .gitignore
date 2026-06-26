@@ -12,3 +12,13 @@ node_modules
 
 #VSCode
 .vscode/
+
+.mcp.json
+AGENTS.md
+GEMINI.md
+mitm_custom_script_ag.py
+opencode.json
+
+.claude/
+
+.opencode/

@@ -25,18 +25,18 @@ model User {
 }
 
 model Student {
-  id             Int                  @id @default(autoincrement())
-  user_id        Int?                 @unique
-  student_code   String               @unique
-  full_name      String
-  phone          String?
-  national_id    String?
-  gender         Gender
-  ethnicity      Ethnicity?
-  status         StudentStatus
-  parent_name    String?
-  parent_phone   String?
-  image_url      String?
+  id                Int                  @id @default(autoincrement())
+  user_id           Int?                 @unique
+  student_code      String               @unique
+  full_name         String
+  phone             String?
+  national_id       String?
+  gender            Gender
+  ethnicity         Ethnicity?
+  status            StudentStatus
+  parent_name       String?
+  parent_phone      String?
+  image_url         String?
   date_of_birth     DateTime?
   created_at        DateTime             @default(now())
   updated_at        DateTime             @updatedAt
@@ -44,13 +44,15 @@ model Student {
   national_id_hash  String?
   phone_hash        String?
   parent_phone_hash String?
-  address_id        Int?                 @unique
-  class_students ClassStudent[]
-  student_grades StudentGrade[]
-  term_summaries StudentTermSummary[]
-  year_summaries StudentYearSummary[]
-  address        Address?             @relation(fields: [address_id], references: [id])
-  user           User?                @relation(fields: [user_id], references: [id])
+  
+  // Mối quan hệ đảo ngược sang bảng Addresses
+  addresses         Address[]
+  
+  class_students    ClassStudent[]
+  student_grades    StudentGrade[]
+  term_summaries    StudentTermSummary[]
+  year_summaries    StudentYearSummary[]
+  user              User?                @relation(fields: [user_id], references: [id])
 
   @@map("Students")
 }
@@ -70,12 +72,14 @@ model Teacher {
   deleted_at           DateTime?
   national_id_hash     String?
   phone_hash           String?
-  address_id           Int?                 @unique
+  
+  // Mối quan hệ đảo ngược sang bảng Addresses
+  addresses            Address[]
+  
   homeroom_assignments HomeroomAssignment[]
   score_proofs         ScoreProof[]
   subject_assignments  SubjectAssignment[]
   approved_gradebooks  SubjectGradebook[]   @relation("ApprovedByTeacher")
-  address              Address?             @relation(fields: [address_id], references: [id])
   user                 User                 @relation(fields: [user_id], references: [id])
 
   @@map("Teachers")
@@ -83,14 +87,22 @@ model Teacher {
 
 model Address {
   id            Int         @id @default(autoincrement())
+  
+  // Thêm cột định danh thực thể chủ (Cho phép null vì một dòng chỉ thuộc về Student HOẶC Teacher)
+  student_id    Int?        @unique
+  teacher_id    Int?        @unique
+  
   province_code String      @db.VarChar(20)
   ward_code     String?     @db.VarChar(20)
   street        String?
   address_type  AddressType @default(PERMANENT)
   created_at    DateTime    @default(now())
   updated_at    DateTime    @updatedAt
-  student       Student?
-  teacher       Teacher?
+  
+  // Thêm cấu hình onDelete: Cascade để tự động xóa địa chỉ mồ côi
+  student       Student?    @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  teacher       Teacher?    @relation(fields: [teacher_id], references: [id], onDelete: Cascade)
+  
   province      Province    @relation(fields: [province_code], references: [code])
   ward          Ward?       @relation(fields: [ward_code], references: [code])
 
@@ -249,6 +261,7 @@ model StudentGrade {
   score_final     Float?
   remark_result   RemarkResult?
   average_score   Float?
+  remark          String?
   created_at      DateTime         @default(now())
   updated_at      DateTime         @updatedAt
   frequent_scores FrequentScore[]
@@ -349,7 +362,6 @@ enum StudentStatus {
 enum SemesterName {
   SEMESTER_1
   SEMESTER_2
-  SEMESTER_3
 }
 
 enum EvaluationType {
