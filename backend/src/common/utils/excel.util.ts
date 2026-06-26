@@ -4,16 +4,16 @@ import {
   Gender,
   parseGenderFromLabel,
   parseEthnicityFromLabel,
+  ETHNICITY_LABEL_MAP,
 } from '../enums/index.enum';
 import { CreateStudentDto } from '../../dtos/teacher-book.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { normalizePhone, normalizeNationalId } from './crypto.util';
 
 /**
  * Safely converts an ExcelJS CellValue to a plain string.
- * ExcelJS's CellValue is a complex union of primitives and rich objects.
- * Uses explicit any cast since ExcelJS internal types are not fully exported.
  */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
 export function cellToText(value: ExcelJS.CellValue): string {
@@ -42,7 +42,6 @@ export function cellToText(value: ExcelJS.CellValue): string {
 
 /**
  * Converts an ExcelJS CellValue to a Date object safely.
- * Handles Date objects, DD/MM/YYYY strings, and Excel serial date numbers.
  */
 export function cellToDate(value: ExcelJS.CellValue): Date | null {
   if (value === null || value === undefined) return null;
@@ -53,11 +52,10 @@ export function cellToDate(value: ExcelJS.CellValue): Date | null {
     const cleaned = value.trim();
     if (!cleaned) return null;
 
-    // Check for DD/MM/YYYY or DD-MM-YYYY format
     const match = cleaned.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (match) {
       const day = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10) - 1; // 0-indexed month
+      const month = parseInt(match[2], 10) - 1;
       const year = parseInt(match[3], 10);
 
       const d = new Date(year, month, day);
@@ -75,7 +73,6 @@ export function cellToDate(value: ExcelJS.CellValue): Date | null {
     return isNaN(d.getTime()) ? null : d;
   }
   if (typeof value === 'number') {
-    // Excel date serial (days since 1899-12-30)
     if (value > 25000 && value < 60000) {
       const d = new Date((value - 25569) * 86400 * 1000);
       return isNaN(d.getTime()) ? null : d;
@@ -94,55 +91,54 @@ export function cellToDate(value: ExcelJS.CellValue): Date | null {
 // ---------------------------------------------------------------------------
 
 export interface ExcelColumnDef {
-  key: keyof CreateStudentDto;
+  key: string;
   header: string;
   required: boolean;
   example: string;
   width: number;
+  note: string;
 }
 
-/**
- * All columns in display order.
- * Required columns always appear first and cannot be excluded.
- * Optional columns are included by default but can be excluded via query param.
- */
 export const EXCEL_COLUMNS: ExcelColumnDef[] = [
-  // Required
+  {
+    key: 'stt',
+    header: 'STT',
+    required: false,
+    example: '1',
+    width: 8,
+    note: 'Số thứ tự của học sinh trong danh sách.',
+  },
+  {
+    key: 'student_code',
+    header: 'Mã học sinh',
+    required: false,
+    example: '251000001',
+    width: 16,
+    note: 'Mã số học sinh (để trống khi Thêm mới, bắt buộc khi Cập nhật).',
+  },
   {
     key: 'full_name',
-    header: 'Họ và tên (*)',
+    header: 'Họ và tên học sinh (*)',
     required: true,
-    example: 'Nguyễn Văn A',
+    example: 'NGUYỄN VĂN A',
     width: 28,
+    note: 'Nhập họ và tên đầy đủ của học sinh. Hệ thống sẽ tự động in hoa.',
   },
   {
     key: 'gender',
     header: 'Giới tính (*)',
     required: true,
-    example: 'Nam',
+    example: 'x',
     width: 14,
+    note: 'Chọn x nếu là Nữ, bỏ trống nếu là Nam.',
   },
-  {
-    key: 'parent_name',
-    header: 'Tên phụ huynh (*)',
-    required: true,
-    example: 'Nguyễn Văn B',
-    width: 28,
-  },
-  {
-    key: 'parent_phone',
-    header: 'SĐT phụ huynh (*)',
-    required: true,
-    example: '0901234567',
-    width: 20,
-  },
-  // Optional (selected by default)
   {
     key: 'date_of_birth',
     header: 'Ngày sinh',
     required: false,
     example: '15/09/2008',
     width: 16,
+    note: 'Nhập ngày sinh dạng DD/MM/YYYY (ví dụ: 15/09/2008).',
   },
   {
     key: 'ethnicity',
@@ -150,6 +146,7 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: 'Kinh',
     width: 14,
+    note: 'Chọn dân tộc từ hộp thoại.',
   },
   {
     key: 'phone',
@@ -157,6 +154,7 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: '0909123456',
     width: 18,
+    note: 'Số điện thoại của học sinh (gồm 10 chữ số).',
   },
   {
     key: 'national_id',
@@ -164,6 +162,7 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: '079123456789',
     width: 18,
+    note: 'Số Căn cước công dân của học sinh (gồm 12 chữ số).',
   },
   {
     key: 'province_code',
@@ -171,6 +170,7 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: 'Hà Nội',
     width: 20,
+    note: 'Nhập Tên Tỉnh/Thành phố hoặc mã số (tra cứu tại tab TinhThanh).',
   },
   {
     key: 'ward_code',
@@ -178,6 +178,7 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: 'Phường Dịch Vọng',
     width: 20,
+    note: 'Nhập Tên Phường/Xã hoặc mã số (tra cứu tại tab XaPhuong).',
   },
   {
     key: 'street',
@@ -185,67 +186,295 @@ export const EXCEL_COLUMNS: ExcelColumnDef[] = [
     required: false,
     example: 'Số 1, đường ABC',
     width: 26,
+    note: 'Nhập số nhà, ngõ/ngách, tên đường/phố.',
+  },
+  {
+    key: 'parent_name',
+    header: 'Tên phụ huynh (*)',
+    required: true,
+    example: 'Nguyễn Văn B',
+    width: 28,
+    note: 'Họ tên cha/mẹ hoặc người giám hộ hợp pháp.',
+  },
+  {
+    key: 'parent_phone',
+    header: 'SĐT phụ huynh (*)',
+    required: true,
+    example: '0901234567',
+    width: 20,
+    note: 'Số điện thoại liên lạc của phụ huynh (gồm 10 chữ số).',
   },
 ];
 
-/** Keys of all optional columns (used as the default selection) */
-export const OPTIONAL_COLUMN_KEYS: string[] = EXCEL_COLUMNS.filter(
-  (c) => !c.required,
-).map((c) => c.key);
+export interface ExistingStudentTemplateData {
+  student_code?: string;
+  full_name?: string;
+  gender?: string;
+  date_of_birth?: Date | string | null;
+  ethnicity?: string | null;
+  phone?: string;
+  national_id?: string;
+  province_code?: string;
+  ward_code?: string;
+  street?: string;
+  parent_name?: string;
+  parent_phone?: string;
+  province?: { full_name: string } | null;
+  ward?: { full_name: string } | null;
+}
+
+export interface ProvinceTemplateData {
+  code: string;
+  name: string;
+  full_name: string | null;
+}
+
+export interface WardTemplateData {
+  code: string;
+  name: string;
+  full_name: string | null;
+  province_code: string | null;
+  province?: {
+    full_name?: string | null;
+    name?: string | null;
+  } | null;
+}
 
 // ---------------------------------------------------------------------------
 // Build Excel template buffer
 // ---------------------------------------------------------------------------
 
-/**
- * Builds an Excel template file (.xlsx) with styled headers and an example row.
- *
- * @param excludedOptionals - list of optional column keys to EXCLUDE from the template.
- *   If empty (default), all optional columns are included.
- */
 export async function buildExcelTemplate(
-  excludedOptionals: string[] = [],
+  _excludedOptionals: string[] = [],
+  className = '10A1',
+  academicYearName = '2025-2026',
+  existingStudents: ExistingStudentTemplateData[] = [],
+  provinces: ProvinceTemplateData[] = [],
+  wards: WardTemplateData[] = [],
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'VDT-EduTranscript';
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet('Danh sách học sinh');
+  // Reference to prevent unused warning
+  if (_excludedOptionals) {
+    // no-op
+  }
 
-  // Filter columns
-  const selectedColumns = EXCEL_COLUMNS.filter(
-    (col) => col.required || !excludedOptionals.includes(col.key as string),
-  );
+  // 1. Tab: HuongDanChung
+  const guideSheet = workbook.addWorksheet('HuongDanChung');
+  guideSheet.views = [{ showGridLines: true }];
 
-  // Set column widths & keys
-  sheet.columns = selectedColumns.map((col) => ({
-    key: col.key,
-    width: col.width,
-  }));
+  // Row 1: Merged Title
+  guideSheet.mergeCells('A1:D1');
+  const titleRow = guideSheet.getRow(1);
+  titleRow.height = 35;
+  const titleCell = titleRow.getCell(1);
+  titleCell.value = 'HƯỚNG DẪN NHẬP LIỆU DANH SÁCH HỌC SINH';
+  titleCell.font = { bold: true, size: 16, color: { argb: 'FF37474F' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Row 1: Header
-  const headerRow = sheet.addRow(selectedColumns.map((col) => col.header));
-  headerRow.eachCell((cell) => {
+  // Row 2: Subtitle
+  guideSheet.mergeCells('A2:D2');
+  const subtitleRow = guideSheet.getRow(2);
+  subtitleRow.height = 24;
+  const subtitleCell = subtitleRow.getCell(1);
+  subtitleCell.value =
+    'Thầy cô vui lòng đọc kỹ hướng dẫn này trước khi nhập dữ liệu để tránh xảy ra lỗi khi import.';
+  subtitleCell.font = { italic: true, size: 10, color: { argb: 'FF78909C' } };
+  subtitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  // Headers (Row 4)
+  const guideHeaders = [
+    'STT',
+    'Tên cột dữ liệu',
+    'Bắt buộc',
+    'Hướng dẫn nhập / Quy ước định dạng',
+  ];
+  const guideHeaderRow = guideSheet.addRow(guideHeaders);
+  guideHeaderRow.height = 24;
+  guideHeaderRow.eachCell((cell, colIndex) => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FF1565C0' }, // deep blue
+      fgColor: { argb: 'FF37474F' },
     };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
-    cell.border = {
-      top: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      left: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      bottom: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      right: { style: 'thin', color: { argb: 'FFBBBBBB' } },
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: colIndex === 4 ? 'left' : 'center',
     };
   });
-  headerRow.height = 24;
 
-  // Row 2: Example row (light yellow background)
-  const exampleRow = sheet.addRow(selectedColumns.map((col) => col.example));
+  // Populate Guide Rows
+  const guideRows = [
+    [
+      '1',
+      'Mã học sinh',
+      'Không',
+      'Để trống khi thêm mới học sinh. Bắt buộc nhập khi chọn chế độ "Cập nhật" để định danh học sinh cần cập nhật.',
+    ],
+    [
+      '2',
+      'Họ và tên học sinh (*)',
+      'Có',
+      'Họ tên đầy đủ của học sinh. Tên học sinh sẽ tự động được viết IN HOA khi lưu vào hệ thống.',
+    ],
+    [
+      '3',
+      'Giới tính (*)',
+      'Có',
+      'Nhập chữ "x" hoặc "X" nếu là Nữ; để trống hoặc nhập khác nếu là Nam.',
+    ],
+    [
+      '4',
+      'Ngày sinh',
+      'Không',
+      'Nhập theo định dạng ngày/tháng/năm (ví dụ: 15/09/2008). Tránh nhập sai định dạng hoặc chuỗi văn bản không hợp lệ.',
+    ],
+    [
+      '5',
+      'Dân tộc',
+      'Không',
+      'Chọn từ danh mục dropdown trong Excel (ví dụ: Kinh, Tày, Thái...). Hạn chế gõ tay để tránh sai sót danh mục.',
+    ],
+    [
+      '6',
+      'SĐT học sinh',
+      'Không',
+      'Nhập số điện thoại của học sinh gồm đúng 10 chữ số (ví dụ: 0909123456).',
+    ],
+    [
+      '7',
+      'Số CCCD',
+      'Không',
+      'Nhập số Căn cước công dân của học sinh gồm đúng 12 chữ số (ví dụ: 079123456789).',
+    ],
+    [
+      '8',
+      'Tỉnh/Thành phố',
+      'Không',
+      'Nhập tên Tỉnh/Thành phố (ví dụ: Hà Nội, Hồ Chí Minh) hoặc nhập Mã code (ví dụ: 01, 79). Xem danh sách tại tab "TinhThanh".',
+    ],
+    [
+      '9',
+      'Phường/Xã',
+      'Không',
+      'Nhập tên Phường/Xã hoặc nhập Mã code. Phải đúng với Tỉnh/Thành phố đã chọn. Xem danh sách tại tab "XaPhuong".',
+    ],
+    [
+      '10',
+      'Địa chỉ chi tiết',
+      'Không',
+      'Nhập số nhà, tên đường, thôn/xóm nơi học sinh thường trú.',
+    ],
+    [
+      '11',
+      'Tên phụ huynh (*)',
+      'Có',
+      'Họ và tên của cha/mẹ hoặc người giám hộ hợp pháp của học sinh.',
+    ],
+    [
+      '12',
+      'SĐT phụ huynh (*)',
+      'Có',
+      'Số điện thoại liên lạc của phụ huynh gồm đúng 10 chữ số.',
+    ],
+  ];
+
+  guideRows.forEach((r) => {
+    const row = guideSheet.addRow(r);
+    row.height = 24;
+    row.eachCell((cell, colIndex) => {
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: colIndex === 4 ? 'left' : 'center',
+      };
+      cell.font = { size: 10 };
+      if (colIndex === 3) {
+        cell.font = {
+          bold: true,
+          color: { argb: r[2] === 'Có' ? 'FFC62828' : 'FF455A64' },
+        };
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+      };
+    });
+  });
+
+  guideSheet.getColumn(1).width = 8;
+  guideSheet.getColumn(2).width = 24;
+  guideSheet.getColumn(3).width = 12;
+  guideSheet.getColumn(4).width = 80;
+
+  // 2. Tab: Danh sách học sinh
+  const sheet = workbook.addWorksheet('Danh sách học sinh');
+  sheet.views = [{ showGridLines: true, state: 'frozen', ySplit: 3 }];
+
+  sheet.columns = EXCEL_COLUMNS.map((col) => ({
+    key: col.key,
+    width: col.width,
+  }));
+
+  // Row 1: Merged Title
+  sheet.mergeCells(1, 1, 1, EXCEL_COLUMNS.length);
+  const dataTitleRow = sheet.getRow(1);
+  dataTitleRow.height = 30;
+  const dataTitleCell = dataTitleRow.getCell(1);
+  dataTitleCell.value = `DANH SÁCH HỌC SINH LỚP ${className.toUpperCase()} - NIÊN KHÓA ${academicYearName}`;
+  dataTitleCell.font = { bold: true, size: 13, color: { argb: 'FF1565C0' } };
+  dataTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  // Row 2: Helper Subtitle
+  sheet.mergeCells(2, 1, 2, EXCEL_COLUMNS.length);
+  const helpRow = sheet.getRow(2);
+  helpRow.height = 22;
+  const helpCell = helpRow.getCell(1);
+  helpCell.value =
+    '* Thầy cô xem hướng dẫn nhập trên tiêu đề mỗi cột. Các cột tiêu đề màu đỏ là bắt buộc nhập';
+  helpCell.font = {
+    italic: true,
+    bold: true,
+    size: 10,
+    color: { argb: 'FFC62828' },
+  };
+  helpCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  // Row 3: Column Headers
+  const headerRow = sheet.addRow(EXCEL_COLUMNS.map((col) => col.header));
+  headerRow.height = 24;
+  headerRow.eachCell((cell, colNum) => {
+    const colDef = EXCEL_COLUMNS[colNum - 1];
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: colDef.required ? 'FFD32F2F' : 'FF1976D2' },
+    };
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: 'center',
+      wrapText: true,
+    };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+      left: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+      bottom: { style: 'medium', color: { argb: 'FF37474F' } },
+      right: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+    };
+    cell.note = colDef.note;
+  });
+
+  // Row 4: Example row
+  const exampleRowData = EXCEL_COLUMNS.map((col) => col.example);
+  const exampleRow = sheet.addRow(exampleRowData);
+  exampleRow.height = 20;
   exampleRow.eachCell((cell) => {
-    cell.font = { italic: true, color: { argb: 'FF555555' }, size: 10 };
+    cell.font = { italic: true, color: { argb: 'FF555555' }, size: 9 };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
@@ -253,60 +482,297 @@ export async function buildExcelTemplate(
     };
     cell.alignment = { vertical: 'middle', horizontal: 'left' };
     cell.border = {
-      top: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      left: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      bottom: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      right: { style: 'thin', color: { argb: 'FFBBBBBB' } },
+      top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+      left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+      bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+      right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
     };
   });
-  exampleRow.height = 20;
 
-  // Row 3+: Empty data rows (white, with borders to guide input)
-  for (let i = 0; i < 5; i++) {
-    const dataRow = sheet.addRow(selectedColumns.map(() => ''));
-    dataRow.eachCell((cell) => {
-      cell.border = {
-        top: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-        left: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-        bottom: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-        right: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-      };
-      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+  // Row 5+: Data rows
+  if (existingStudents && existingStudents.length > 0) {
+    existingStudents.forEach((student, idx) => {
+      const rowData = EXCEL_COLUMNS.map((col) => {
+        if (col.key === 'stt') return idx + 1;
+        if (col.key === 'student_code') return student.student_code || '';
+        if (col.key === 'full_name') return student.full_name || '';
+        if (col.key === 'gender') return student.gender === 'FEMALE' ? 'x' : '';
+        if (col.key === 'date_of_birth') {
+          if (!student.date_of_birth) return '';
+          const d = new Date(student.date_of_birth);
+          return isNaN(d.getTime()) ? '' : d;
+        }
+        if (col.key === 'ethnicity') return student.ethnicity || '';
+        if (col.key === 'phone') return student.phone || '';
+        if (col.key === 'national_id') return student.national_id || '';
+        if (col.key === 'province_code')
+          return student.province?.full_name || student.province_code || '';
+        if (col.key === 'ward_code')
+          return student.ward?.full_name || student.ward_code || '';
+        if (col.key === 'street') return student.street || '';
+        if (col.key === 'parent_name') return student.parent_name || '';
+        if (col.key === 'parent_phone') return student.parent_phone || '';
+        return '';
+      });
+
+      const dataRow = sheet.addRow(rowData);
+      dataRow.height = 20;
+      dataRow.eachCell((cell, colNum) => {
+        const colDef = EXCEL_COLUMNS[colNum - 1];
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        cell.font = { size: 10 };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        };
+        if (colDef.key === 'date_of_birth' && cell.value instanceof Date) {
+          cell.numFmt = 'dd/mm/yyyy';
+        }
+      });
     });
-    dataRow.height = 20;
+  } else {
+    for (let i = 1; i <= 5; i++) {
+      const rowData = EXCEL_COLUMNS.map((col) => {
+        if (col.key === 'stt') return i;
+        return '';
+      });
+      const emptyRow = sheet.addRow(rowData);
+      emptyRow.height = 20;
+      emptyRow.eachCell((cell) => {
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        cell.font = { size: 10 };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        };
+      });
+    }
   }
 
-  // Freeze header row
-  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+  // 3. Tab: DanhMucDanToc (Hidden)
+  const ethLabels = Object.keys(ETHNICITY_LABEL_MAP);
+  const ethSheet = workbook.addWorksheet('DanhMucDanToc');
+  ethLabels.forEach((label, idx) => {
+    ethSheet.getCell(idx + 1, 1).value = label;
+  });
+  ethSheet.state = 'hidden';
+
+  // Apply drop-down list to ethnicity column in data rows
+  const ethnicityColIndex =
+    EXCEL_COLUMNS.findIndex((c) => c.key === 'ethnicity') + 1;
+  const totalRowsLimit = Math.max(sheet.rowCount + 50, 200);
+  for (let r = 5; r <= totalRowsLimit; r++) {
+    sheet.getCell(r, ethnicityColIndex).dataValidation = {
+      type: 'list',
+      allowBlank: true,
+      formulae: ['=DanhMucDanToc!$A$1:$A$55'],
+    };
+  }
+
+  // 4. Tab: TinhThanh
+  const provSheet = workbook.addWorksheet('TinhThanh');
+  provSheet.views = [{ showGridLines: true }];
+
+  // Row 1: Merged Title
+  provSheet.mergeCells('A1:C1');
+  const provTitleRow = provSheet.getRow(1);
+  provTitleRow.height = 30;
+  const provTitleCell = provTitleRow.getCell(1);
+  provTitleCell.value = 'DANH MỤC TỈNH THÀNH PHỐ';
+  provTitleCell.font = { bold: true, size: 12, color: { argb: 'FF1565C0' } };
+  provTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  // Headers (Row 2)
+  const provHeaders = ['STT', 'Mã Code', 'Tên Tỉnh/Thành phố'];
+  const provHeaderRow = provSheet.addRow(provHeaders);
+  provHeaderRow.height = 24;
+  provHeaderRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF1565C0' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  // 5. Tab: XaPhuong
+  const wardSheet = workbook.addWorksheet('XaPhuong');
+  wardSheet.views = [{ showGridLines: true }];
+
+  // Row 1: Merged Title
+  wardSheet.mergeCells('A1:D1');
+  const wardTitleRow = wardSheet.getRow(1);
+  wardTitleRow.height = 30;
+  const wardTitleCell = wardTitleRow.getCell(1);
+  wardTitleCell.value = 'DANH MỤC PHƯỜNG XÃ THỊ TRẤN';
+  wardTitleCell.font = { bold: true, size: 12, color: { argb: 'FF2E7D32' } };
+  wardTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  // Headers (Row 2)
+  const wardHeaders = [
+    'STT',
+    'Tỉnh/Thành phố',
+    'Mã Phường/Xã',
+    'Tên Phường/Xã',
+  ];
+  const wardHeaderRow = wardSheet.addRow(wardHeaders);
+  wardHeaderRow.height = 24;
+  wardHeaderRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF2E7D32' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  // Group wards by province_code for merged cells
+  const groupedWards = new Map<string, WardTemplateData[]>();
+  wards.forEach((w) => {
+    const key = w.province_code || 'UNKNOWN';
+    if (!groupedWards.has(key)) groupedWards.set(key, []);
+    groupedWards.get(key)!.push(w);
+  });
+
+  // Calculate start row for each province in XaPhuong sheet
+  const provinceStartRowMap = new Map<string, number>();
+  let tempRow = 3; // Row 1-2 are header
+  groupedWards.forEach((provinceWards, provinceCode) => {
+    provinceStartRowMap.set(provinceCode, tempRow);
+    tempRow += provinceWards.length;
+  });
+
+  // Populate Ward data with merged province cells
+  let wardRowNum = 3; // Start after headers
+  groupedWards.forEach((provinceWards, provinceCode) => {
+    const startRow = wardRowNum;
+    const provinceName =
+      provinceWards[0]?.province?.full_name ||
+      provinceWards[0]?.province?.name ||
+      provinceCode;
+
+    provinceWards.forEach((w, idx) => {
+      const row = wardSheet.addRow([
+        wardRowNum - 2, // STT (sequential)
+        idx === 0 ? provinceName : '', // Only write province name on first row
+        w.code,
+        w.full_name || w.name,
+      ]);
+      row.height = 20;
+      row.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+      row.getCell(2).alignment = { vertical: 'middle', horizontal: 'left' };
+      row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' };
+      row.getCell(3).numFmt = '@';
+      row.getCell(4).alignment = { vertical: 'middle', horizontal: 'left' };
+      row.eachCell((cell) => {
+        cell.font = { size: 10 };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+          right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        };
+      });
+      wardRowNum++;
+    });
+
+    const endRow = wardRowNum - 1;
+
+    // Merge province cells if multiple wards
+    if (endRow > startRow) {
+      wardSheet.mergeCells(startRow, 2, endRow, 2);
+    }
+
+    // Style the merged province cell
+    const mergedCell = wardSheet.getCell(startRow, 2);
+    mergedCell.alignment = {
+      vertical: 'middle',
+      horizontal: 'center',
+      wrapText: true,
+    };
+    mergedCell.font = { bold: true, size: 10 };
+  });
+
+  wardSheet.getColumn(1).width = 8;
+  wardSheet.getColumn(2).width = 25;
+  wardSheet.getColumn(3).width = 18;
+  wardSheet.getColumn(4).width = 30;
+
+  // Populate Province data with hyperlinks to XaPhuong sheet
+  provinces.forEach((p, idx) => {
+    const row = provSheet.addRow([idx + 1, p.code, p.full_name || p.name]);
+    row.height = 20;
+    row.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+    row.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
+    row.getCell(2).numFmt = '@';
+    row.getCell(3).alignment = { vertical: 'middle', horizontal: 'left' };
+
+    // Add hyperlink to province name cell
+    const startRow = provinceStartRowMap.get(p.code);
+    const nameCell = row.getCell(3);
+    if (startRow) {
+      nameCell.value = {
+        text: p.full_name || p.name,
+        hyperlink: `#'XaPhuong'!B${startRow}`,
+        tooltip: `Xem danh sách phường xã của ${p.full_name || p.name}`,
+      };
+      nameCell.font = {
+        size: 10,
+        color: { argb: 'FF1565C0' },
+        underline: true,
+      };
+    }
+
+    row.eachCell((cell) => {
+      if (!cell.font || !cell.font.underline) {
+        cell.font = { size: 10 };
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        left: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        bottom: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+        right: { style: 'thin', color: { argb: 'FFCFD8DC' } },
+      };
+    });
+  });
+
+  provSheet.getColumn(1).width = 8;
+  provSheet.getColumn(2).width = 15;
+  provSheet.getColumn(3).width = 30;
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
-// Parse uploaded Excel buffer → CreateStudentDto[]
+// Parse uploaded Excel buffer → ParseExcelResult
 // ---------------------------------------------------------------------------
 
 export interface ParsedExcelRow {
   rowIndex: number;
   dto: CreateStudentDto | null;
+  studentCode?: string;
   error: string | null;
 }
 
-/**
- * Parses an uploaded .xlsx buffer into an array of CreateStudentDto.
- * Row 1 must be the header row (matching expected column headers).
- * Row 2 starts the data rows (M1 fix: do not skip row 2, let validation handle it).
- *
- * @throws BadRequestException if the header row doesn't match the expected columns.
- */
+export interface ParseExcelResult {
+  className: string;
+  academicYearName: string;
+  rows: ParsedExcelRow[];
+}
+
 export async function parseExcelBuffer(
   buffer: Buffer,
   prisma: PrismaService,
-): Promise<ParsedExcelRow[]> {
+): Promise<ParseExcelResult> {
   const workbook = new ExcelJS.Workbook();
   try {
-    // Node 22+ Buffer<ArrayBufferLike> is incompatible with ExcelJS's older Buffer typedef.
     // @ts-expect-error TS2345: Node22 Buffer<T> generic vs ExcelJS Buffer type mismatch
     await workbook.xlsx.load(buffer);
   } catch {
@@ -315,29 +781,58 @@ export async function parseExcelBuffer(
     );
   }
 
-  const sheet = workbook.worksheets[0];
+  const sheet = workbook.getWorksheet('Danh sách học sinh');
   if (!sheet) {
-    throw new BadRequestException('File Excel không hợp lệ hoặc rỗng');
+    throw new BadRequestException(
+      'Không tìm thấy sheet "Danh sách học sinh" trong file Excel',
+    );
   }
 
-  // Validate header row (row 1)
-  const headerRow = sheet.getRow(1);
+  // Validate title row (Row 1)
+  const titleVal = cellToText(sheet.getRow(1).getCell(1).value).trim();
+  const regex =
+    /DANH\s+SÁCH\s+HỌC\s+SINH\s+LỚP\s+(.+?)(?:\s*-\s*NIÊN\s+KHÓA\s+([\d\s-]+))?$/i;
+  const match = titleVal.match(regex);
+
+  if (!match) {
+    throw new BadRequestException(
+      "Tiêu đề hàng 1 của file Excel phải có định dạng 'DANH SÁCH HỌC SINH LỚP [Tên Lớp] - NIÊN KHÓA [Niên Khóa]'. Ví dụ: 'DANH SÁCH HỌC SINH LỚP 10A1 - NIÊN KHÓA 2025-2026'",
+    );
+  }
+
+  const className = match[1].trim();
+  const academicYearName = match[2] ? match[2].replace(/\s+/g, '').trim() : '';
+
+  if (!academicYearName || !/^\d{4}-\d{4}$/.test(academicYearName)) {
+    throw new BadRequestException(
+      'Niên khóa trong tiêu đề phải có định dạng YYYY-YYYY (ví dụ: 2025-2026)',
+    );
+  }
+
+  // Validate header row (Row 3)
+  const headerRow = sheet.getRow(3);
   const actualHeaders: string[] = [];
   const colCount = sheet.columnCount;
+
+  // Create header-to-column index mapping dynamically
+  const headerColMap: Record<string, number> = {};
   for (let i = 1; i <= colCount; i++) {
-    actualHeaders.push(cellToText(headerRow.getCell(i).value).trim());
+    const val = cellToText(headerRow.getCell(i).value).trim();
+    actualHeaders.push(val);
+    if (val) {
+      headerColMap[val] = i;
+    }
   }
 
-  // Check expected vs actual headers (Fix C1)
   const REQUIRED_HEADERS = EXCEL_COLUMNS.filter((c) => c.required).map(
     (c) => c.header,
   );
   const ALL_KNOWN_HEADERS = EXCEL_COLUMNS.map((c) => c.header);
 
   const missingRequired = REQUIRED_HEADERS.filter(
-    (h) => !actualHeaders.includes(h),
+    (h) => !Object.keys(headerColMap).includes(h),
   );
-  const unknownColumns = actualHeaders.filter(
+  const unknownColumns = Object.keys(headerColMap).filter(
     (h) => !ALL_KNOWN_HEADERS.includes(h),
   );
 
@@ -361,8 +856,8 @@ export async function parseExcelBuffer(
   const results: ParsedExcelRow[] = [];
   const totalRows = sheet.rowCount;
 
-  // Row 1 = header, Row 2 = data/example (Fix M1: rowIndex starts at 2)
-  for (let rowIndex = 2; rowIndex <= totalRows; rowIndex++) {
+  // Data rows start at Row 5
+  for (let rowIndex = 5; rowIndex <= totalRows; rowIndex++) {
     const row = sheet.getRow(rowIndex);
 
     // Skip completely empty rows
@@ -379,45 +874,47 @@ export async function parseExcelBuffer(
     if (!hasValue) continue;
 
     const raw: Record<string, ExcelJS.CellValue> = {};
-    row.eachCell((cell, colNumber) => {
-      const header = actualHeaders[colNumber - 1];
-      if (header) {
-        raw[header] = cell.value;
-      }
-    });
-
-    // Detect and skip the template's example row (Nguyễn Văn A, etc.) if untouched
-    let isExampleRow = true;
-    for (const col of EXCEL_COLUMNS) {
-      if (raw[col.header] !== undefined) {
-        const val = cellToText(raw[col.header]).trim();
-        if (val !== col.example) {
-          isExampleRow = false;
-          break;
-        }
-      }
+    for (const [headerName, colIndex] of Object.entries(headerColMap)) {
+      raw[headerName] = row.getCell(colIndex).value;
     }
-    if (isExampleRow) continue;
 
-    // Build DTO and validate required fields
     const errors: string[] = [];
 
-    const full_name = cellToText(raw['Họ và tên (*)']).trim();
+    // Formula Injection Check
+    const hasFormula = (val?: string | null): boolean => {
+      if (!val) return false;
+      return /^[=+\-@]/.test(val.trim());
+    };
+
+    for (const [colName, colVal] of Object.entries(raw)) {
+      const textVal = cellToText(colVal);
+      if (hasFormula(textVal)) {
+        errors.push(
+          `Cột "${colName}" chứa ký tự công thức không hợp lệ (=, +, -, @)`,
+        );
+      }
+    }
+
+    const full_name = cellToText(raw['Họ và tên học sinh (*)'])
+      .trim()
+      .toUpperCase();
     if (!full_name) errors.push('Họ và tên không được để trống');
 
-    // Robust gender parsing: supports Vietnamese 'Nam'/'Nữ' and English 'MALE'/'FEMALE'
+    const studentCode = cellToText(raw['Mã học sinh']).trim() || undefined;
+
     const genderRaw = cellToText(raw['Giới tính (*)']).trim();
     let gender: Gender | undefined;
     if (!genderRaw) {
-      errors.push('Giới tính không được để trống');
+      gender = Gender.MALE;
+    } else if (genderRaw.toLowerCase() === 'x') {
+      gender = Gender.FEMALE;
     } else {
       gender = parseGenderFromLabel(genderRaw);
       if (!gender) {
-        errors.push('Giới tính phải là Nam, Nữ hoặc MALE, FEMALE');
+        errors.push('Giới tính phải là "x" (Nữ), để trống (Nam) hoặc Nam, Nữ');
       }
     }
 
-    // Type-aware parse for date_of_birth (Fix H2, C2 & DD/MM/YYYY update)
     const dobVal = raw['Ngày sinh'];
     let date_of_birth: Date | undefined;
     if (
@@ -441,79 +938,133 @@ export async function parseExcelBuffer(
     let parent_phone = cellToText(raw['SĐT phụ huynh (*)']).trim();
     if (!parent_phone) {
       errors.push('SĐT phụ huynh không được để trống');
-    } else if (parent_phone.length === 9 && /^\d+$/.test(parent_phone)) {
-      parent_phone = '0' + parent_phone;
+    } else {
+      parent_phone = normalizePhone(parent_phone) || '';
+      if (!parent_phone) {
+        errors.push('SĐT phụ huynh không đúng định dạng');
+      }
     }
 
-    // Resolve administrative names to database codes (case-insensitive)
+    // Resolve administrative names/codes
     let province_code: string | undefined;
-    const provinceName = cellToText(raw['Tỉnh/Thành phố']).trim();
-    if (provinceName) {
-      const normProv = provinceName
-        .toLowerCase()
-        .replace(/^(tỉnh|thành phố)\s+/i, '')
-        .trim();
-      const provMatch = await prisma.province.findFirst({
-        where: {
-          OR: [
-            { name: { equals: provinceName, mode: 'insensitive' } },
-            { full_name: { equals: provinceName, mode: 'insensitive' } },
-            { name: { contains: normProv, mode: 'insensitive' } },
-          ],
-        },
+    const provinceVal = cellToText(raw['Tỉnh/Thành phố']).trim();
+    if (provinceVal) {
+      // 1. Search by exact code first
+      let provMatch = await prisma.province.findUnique({
+        where: { code: provinceVal },
       });
+
+      // 2. Search by name or full_name
+      if (!provMatch) {
+        provMatch = await prisma.province.findFirst({
+          where: {
+            OR: [
+              { name: { equals: provinceVal, mode: 'insensitive' } },
+              { full_name: { equals: provinceVal, mode: 'insensitive' } },
+            ],
+          },
+        });
+      }
+
+      // 3. Search exact normalized
+      if (!provMatch) {
+        const normProv = provinceVal
+          .toLowerCase()
+          .replace(/^(tỉnh|thành phố|tp\.?)\s+/i, '')
+          .trim();
+        if (normProv) {
+          provMatch = await prisma.province.findFirst({
+            where: {
+              name: { equals: normProv, mode: 'insensitive' },
+            },
+          });
+        }
+      }
+
       if (provMatch) {
         province_code = provMatch.code;
       } else {
-        errors.push(`Không tìm thấy Tỉnh/Thành phố "${provinceName}"`);
+        errors.push(
+          `Không tìm thấy hoặc không xác định chính xác Tỉnh/Thành phố "${provinceVal}"`,
+        );
       }
     }
 
     let ward_code: string | undefined;
-    const wardName = cellToText(raw['Phường/Xã']).trim();
-    if (wardName && province_code) {
-      const normWard = wardName
-        .toLowerCase()
-        .replace(/^(phường|xã|thị trấn)\s+/i, '')
-        .trim();
-      const wardMatch = await prisma.ward.findFirst({
-        where: {
-          province_code,
-          OR: [
-            { name: { equals: wardName, mode: 'insensitive' } },
-            { full_name: { equals: wardName, mode: 'insensitive' } },
-            { name: { contains: normWard, mode: 'insensitive' } },
-          ],
-        },
+    const wardVal = cellToText(raw['Phường/Xã']).trim();
+    if (wardVal && province_code) {
+      // 1. Search by exact code first
+      let wardMatch = await prisma.ward.findUnique({
+        where: { code: wardVal },
       });
+      if (wardMatch && wardMatch.province_code !== province_code) {
+        wardMatch = null;
+      }
+
+      // 2. Search exact or full_name exact within same province
+      if (!wardMatch) {
+        wardMatch = await prisma.ward.findFirst({
+          where: {
+            province_code,
+            OR: [
+              { name: { equals: wardVal, mode: 'insensitive' } },
+              { full_name: { equals: wardVal, mode: 'insensitive' } },
+            ],
+          },
+        });
+      }
+
+      // 3. Search exact normalized within same province
+      if (!wardMatch) {
+        const normWard = wardVal
+          .toLowerCase()
+          .replace(/^(phường|xã|thị trấn|tp\.?)\s+/i, '')
+          .trim();
+        if (normWard) {
+          wardMatch = await prisma.ward.findFirst({
+            where: {
+              province_code,
+              name: { equals: normWard, mode: 'insensitive' },
+            },
+          });
+        }
+      }
+
       if (wardMatch) {
         ward_code = wardMatch.code;
       } else {
         errors.push(
-          `Không tìm thấy Phường/Xã "${wardName}" thuộc Tỉnh/Thành phố đã chọn`,
+          `Không tìm thấy hoặc không xác định chính xác Phường/Xã "${wardVal}" thuộc Tỉnh/Thành phố đã chọn`,
         );
       }
+    }
+
+    // Backend Fallback Validation: Ethnicity Enum Match
+    const rawEthnicity = cellToText(raw['Dân tộc']).trim();
+    const ethnicityParsed = parseEthnicityFromLabel(rawEthnicity);
+    if (rawEthnicity && !ethnicityParsed) {
+      errors.push(`Dân tộc không hợp lệ: "${rawEthnicity}"`);
     }
 
     if (errors.length > 0) {
       results.push({
         rowIndex,
         dto: null,
+        studentCode,
         error: errors.join('; '),
       });
       continue;
     }
 
-    // Auto-pad leading zero for phones and CCCD if cut off by Excel formatting
-    let phone = cellToText(raw['SĐT học sinh']).trim() || undefined;
-    if (phone && phone.length === 9 && /^\d+$/.test(phone)) {
-      phone = '0' + phone;
-    }
+    const rawPhoneVal = cellToText(raw['SĐT học sinh']).trim();
+    const phone = rawPhoneVal
+      ? normalizePhone(rawPhoneVal) || undefined
+      : undefined;
 
-    let national_id = cellToText(raw['Số CCCD']).trim() || undefined;
-    if (national_id && national_id.length === 11 && /^\d+$/.test(national_id)) {
-      national_id = '0' + national_id;
-    }
+    const rawNationalIdVal = cellToText(raw['Số CCCD']).trim();
+    const national_id = rawNationalIdVal
+      ? normalizeNationalId(rawNationalIdVal) || undefined
+      : undefined;
 
     const dto: CreateStudentDto = {
       full_name,
@@ -521,7 +1072,7 @@ export async function parseExcelBuffer(
       date_of_birth,
       parent_name,
       parent_phone,
-      ethnicity: parseEthnicityFromLabel(cellToText(raw['Dân tộc'])),
+      ethnicity: ethnicityParsed,
       phone,
       national_id,
       province_code,
@@ -529,7 +1080,6 @@ export async function parseExcelBuffer(
       street: cellToText(raw['Địa chỉ chi tiết']).trim() || undefined,
     };
 
-    // Manual validation of CreateStudentDto
     const dtoInstance = plainToInstance(CreateStudentDto, dto);
     const validationErrors = await validate(dtoInstance);
     if (validationErrors.length > 0) {
@@ -539,13 +1089,18 @@ export async function parseExcelBuffer(
       results.push({
         rowIndex,
         dto: null,
+        studentCode,
         error: messages,
       });
       continue;
     }
 
-    results.push({ rowIndex, dto, error: null });
+    results.push({ rowIndex, dto, studentCode, error: null });
   }
 
-  return results;
+  return {
+    className,
+    academicYearName,
+    rows: results,
+  };
 }

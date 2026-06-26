@@ -31,20 +31,6 @@ export default function TeacherPage() {
     <div className="space-y-6">
       {/* Dynamic Keyframes and Timeline structures */}
       <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fade-in-up {
-          opacity: 0;
-          animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
         .timeline-line {
           position: relative;
         }
@@ -56,21 +42,6 @@ export default function TeacherPage() {
           left: 3px;
           width: 1.5px;
           background-color: var(--border);
-        }
-        .hover-spotlight {
-          position: relative;
-        }
-        .hover-spotlight::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          border-left: 2.5px solid var(--primary);
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.15s ease;
-        }
-        .hover-spotlight:hover::after {
-          opacity: 1;
         }
       `}} />
 

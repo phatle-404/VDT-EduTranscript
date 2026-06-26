@@ -108,110 +108,237 @@ describe('excel.util unit tests', () => {
       const buffer = await buildExcelTemplate();
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
       // It only has the example row and empty data rows (which are skipped), so parsed list must be empty
-      expect(parsed).toEqual([]);
+      expect(parsed.className).toBe('10A1');
+      expect(parsed.academicYearName).toBe('2025-2026');
+      expect(parsed.rows).toEqual([]);
     });
 
     it('should parse a row successfully if example values are modified', async () => {
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Danh sách học sinh');
 
-      // Header row
+      // Title row
+      sheet.addRow(['DANH SÁCH HỌC SINH LỚP 10A1 - NIÊN KHÓA 2025-2026']);
+
+      // Header row (row 2 - helper)
       sheet.addRow([
-        'Họ và tên (*)',
-        'Giới tính (*)',
-        'Tên phụ huynh (*)',
-        'SĐT phụ huynh (*)',
-        'Ngày sinh',
+        'Thầy cô xem hướng dẫn nhập trên tiêu đề mỗi cột. Các cột tiêu đề màu đỏ là bắt buộc nhập',
       ]);
 
-      // Valid data row (Nam -> MALE)
+      // Column Headers (row 3)
       sheet.addRow([
+        'STT',
+        'Mã học sinh',
+        'Họ và tên học sinh (*)',
+        'Giới tính (*)',
+        'Ngày sinh',
+        'Dân tộc',
+        'SĐT học sinh',
+        'Số CCCD',
+        'Tỉnh/Thành phố',
+        'Phường/Xã',
+        'Địa chỉ chi tiết',
+        'Tên phụ huynh (*)',
+        'SĐT phụ huynh (*)',
+      ]);
+
+      // Example row (row 4)
+      sheet.addRow([
+        1,
+        '251000001',
+        'NGUYỄN VĂN A',
+        'x',
+        '15/09/2008',
+        'Kinh',
+        '0909123456',
+        '079123456789',
+        'Hà Nội',
+        'Phường Dịch Vọng',
+        'Số 1, đường ABC',
+        'Nguyễn Văn B',
+        '0901234567',
+      ]);
+
+      // Valid data row (row 5)
+      sheet.addRow([
+        2,
+        '',
         'Trần Thị B',
-        'Nữ',
+        'x',
+        '',
+        '',
+        '20/10/2008',
+        'Kinh',
+        '0909876543',
+        '079987654321',
+        'Hà Nội',
+        'Phường Dịch Vọng',
+        'Số 2, đường XYZ',
         'Trần Văn C',
         '0912345678',
-        '20/10/2008',
       ]);
 
       const arrayBuffer = await workbook.xlsx.writeBuffer();
       const buffer = Buffer.from(new Uint8Array(arrayBuffer));
 
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
-      expect(parsed.length).toBe(1);
-      expect(parsed[0].error).toBeNull();
-      expect(parsed[0].dto).toBeDefined();
-      expect(parsed[0].dto?.full_name).toBe('Trần Thị B');
-      expect(parsed[0].dto?.gender).toBe('FEMALE');
-      expect(parsed[0].dto?.date_of_birth).toBeInstanceOf(Date);
+      expect(parsed.className).toBe('10A1');
+      expect(parsed.academicYearName).toBe('2025-2026');
+      expect(parsed.rows.length).toBe(1);
+      expect(parsed.rows[0].error).toBeNull();
+      expect(parsed.rows[0].dto).toBeDefined();
+      expect(parsed.rows[0].dto?.full_name).toBe('TRẦN THỊ B');
+      expect(parsed.rows[0].dto?.gender).toBe('FEMALE');
+      expect(parsed.rows[0].dto?.date_of_birth).toBeInstanceOf(Date);
     });
 
     it('should auto-pad phone and CCCD numbers with leading zero and support case-insensitive ethnicity', async () => {
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Danh sách học sinh');
 
+      // Title row
+      sheet.addRow(['DANH SÁCH HỌC SINH LỚP 10A1 - NIÊN KHÓA 2025-2026']);
+
+      // Header row (row 2 - helper)
       sheet.addRow([
-        'Họ và tên (*)',
+        'Thầy cô xem hướng dẫn nhập trên tiêu đề mỗi cột. Các cột tiêu đề màu đỏ là bắt buộc nhập',
+      ]);
+
+      // Column Headers (row 3)
+      sheet.addRow([
+        'STT',
+        'Mã học sinh',
+        'Họ và tên học sinh (*)',
         'Giới tính (*)',
-        'Tên phụ huynh (*)',
-        'SĐT phụ huynh (*)',
+        'Ngày sinh',
         'Dân tộc',
         'SĐT học sinh',
         'Số CCCD',
+        'Tỉnh/Thành phố',
+        'Phường/Xã',
+        'Địa chỉ chi tiết',
+        'Tên phụ huynh (*)',
+        'SĐT phụ huynh (*)',
       ]);
 
-      // Excel often stores phone/CCCD as numbers without leading zero (e.g. 912345678, 79123456789)
+      // Example row (row 4)
       sheet.addRow([
+        1,
+        '251000001',
+        'NGUYỄN VĂN A',
+        'x',
+        '15/09/2008',
+        'Kinh',
+        '0909123456',
+        '079123456789',
+        'Hà Nội',
+        'Phường Dịch Vọng',
+        'Số 1, đường ABC',
+        'Nguyễn Văn B',
+        '0901234567',
+      ]);
+
+      // Data row (row 5) - Excel often stores phone/CCCD as numbers without leading zero
+      sheet.addRow([
+        2,
+        '',
         'Trần Văn Pad',
-        'Nam',
-        'Trần Văn C',
-        901234567, // SĐT phụ huynh dạng số (thiếu số 0)
+        '',
+        '',
         'kinh', // Dân tộc dạng lowercase
         909123456, // SĐT học sinh dạng số (thiếu số 0)
         79123456789, // CCCD dạng số (thiếu số 0)
+        'Hà Nội',
+        'Phường Dịch Vọng',
+        'Số 2, đường XYZ',
+        'Trần Văn C',
+        901234567, // SĐT phụ huynh dạng số (thiếu số 0)
       ]);
 
       const arrayBuffer = await workbook.xlsx.writeBuffer();
       const buffer = Buffer.from(new Uint8Array(arrayBuffer));
 
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
-      expect(parsed.length).toBe(1);
-      expect(parsed[0].error).toBeNull();
-      expect(parsed[0].dto).toBeDefined();
-      expect(parsed[0].dto?.parent_phone).toBe('0901234567');
-      expect(parsed[0].dto?.phone).toBe('0909123456');
-      expect(parsed[0].dto?.national_id).toBe('079123456789');
-      expect(parsed[0].dto?.ethnicity).toBe('KINH'); // case-insensitive parsed
+      expect(parsed.rows.length).toBe(1);
+      expect(parsed.rows[0].error).toBeNull();
+      expect(parsed.rows[0].dto).toBeDefined();
+      expect(parsed.rows[0].dto?.parent_phone).toBe('0901234567');
+      expect(parsed.rows[0].dto?.phone).toBe('0909123456');
+      expect(parsed.rows[0].dto?.national_id).toBe('079123456789');
+      expect(parsed.rows[0].dto?.ethnicity).toBe('KINH'); // case-insensitive parsed
     });
 
     it('should return validation errors for invalid phone and CCCD formats', async () => {
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Danh sách học sinh');
 
+      // Title row
+      sheet.addRow(['DANH SÁCH HỌC SINH LỚP 10A1 - NIÊN KHÓA 2025-2026']);
+
+      // Header row (row 2 - helper)
       sheet.addRow([
-        'Họ và tên (*)',
-        'Giới tính (*)',
-        'Tên phụ huynh (*)',
-        'SĐT phụ huynh (*)',
-        'Số CCCD',
+        'Thầy cô xem hướng dẫn nhập trên tiêu đề mỗi cột. Các cột tiêu đề màu đỏ là bắt buộc nhập',
       ]);
 
-      // Invalid phone (too short) and invalid CCCD (too long)
+      // Column Headers (row 3)
       sheet.addRow([
+        'STT',
+        'Mã học sinh',
+        'Họ và tên học sinh (*)',
+        'Giới tính (*)',
+        'Ngày sinh',
+        'Dân tộc',
+        'SĐT học sinh',
+        'Số CCCD',
+        'Tỉnh/Thành phố',
+        'Phường/Xã',
+        'Địa chỉ chi tiết',
+        'Tên phụ huynh (*)',
+        'SĐT phụ huynh (*)',
+      ]);
+
+      // Example row (row 4)
+      sheet.addRow([
+        1,
+        '251000001',
+        'NGUYỄN VĂN A',
+        'x',
+        '15/09/2008',
+        'Kinh',
+        '0909123456',
+        '079123456789',
+        'Hà Nội',
+        'Phường Dịch Vọng',
+        'Số 1, đường ABC',
+        'Nguyễn Văn B',
+        '0901234567',
+      ]);
+
+      // Data row (row 5) - Invalid phone (too short) and invalid CCCD (too long)
+      sheet.addRow([
+        2,
+        '',
         'Trần Thị Lỗi',
-        'Nữ',
+        'x',
+        '',
+        '',
+        '',
+        '123456789012345', // Invalid CCCD (too long)
+        '',
+        '',
+        '',
         'Trần Văn C',
-        '12345', // Invalid parent phone
-        '123456789012345', // Invalid CCCD
+        '12345', // Invalid parent phone (too short)
       ]);
 
       const arrayBuffer = await workbook.xlsx.writeBuffer();
       const buffer = Buffer.from(new Uint8Array(arrayBuffer));
 
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
-      expect(parsed.length).toBe(1);
-      expect(parsed[0].dto).toBeNull();
-      expect(parsed[0].error).toContain('phải gồm đúng 10 chữ số');
-      expect(parsed[0].error).toContain('phải gồm đúng 12 chữ số');
+      expect(parsed.rows.length).toBe(1);
+      expect(parsed.rows[0].dto).toBeNull();
+      expect(parsed.rows[0].error).toContain('phải gồm đúng 10 chữ số');
+      expect(parsed.rows[0].error).toContain('phải gồm đúng 12 chữ số');
     });
     /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await */
   });

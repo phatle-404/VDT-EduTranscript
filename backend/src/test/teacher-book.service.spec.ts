@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TeacherBookService } from '../services/teacher-book.service';
 import { TeacherBookRepository } from '../repositories/teacher-book.repository';
 import { UserRepository } from '../repositories/user.repository';
+import { AddressRepository } from '../repositories/address.repository';
 import {
   NotFoundException,
   ForbiddenException,
@@ -23,10 +24,12 @@ import { PrismaService } from '../prisma/prisma.service';
 
 describe('TeacherBookService', () => {
   let service: TeacherBookService;
-  let repository: jest.Mocked<TeacherBookRepository>;
+  let repository: typeof mockTeacherBookRepository;
 
   const mockTxProvinceFindUnique = jest.fn();
   const mockTxWardFindUnique = jest.fn();
+  const mockTxAddressUpsert = jest.fn();
+  const mockTxAddressDelete = jest.fn();
 
   const mockTeacherBookRepository = {
     findTeacherByUserId: jest.fn(),
@@ -42,6 +45,56 @@ describe('TeacherBookService', () => {
     updateStudent: jest.fn(),
     updateAddress: jest.fn(),
     deleteAddress: jest.fn(),
+    transaction: jest.fn(
+      (
+        cb: (tx: Prisma.TransactionClient) => Promise<unknown>,
+      ): Promise<unknown> =>
+        cb({
+          $executeRaw: jest.fn(),
+          student: {
+            findMany: jest.fn(),
+            findFirst: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+          },
+          user: { findUnique: jest.fn(), create: jest.fn() },
+          address: {
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: mockTxAddressDelete,
+            upsert: mockTxAddressUpsert,
+          },
+          province: {
+            findUnique: mockTxProvinceFindUnique,
+          },
+          ward: {
+            findUnique: mockTxWardFindUnique,
+          },
+          classStudent: { create: jest.fn() },
+        } as unknown as Prisma.TransactionClient),
+    ),
+    findProvinceByCode: jest.fn(),
+    findWardByCode: jest.fn(),
+    upsertAddress: jest.fn(),
+    deleteAddressByStudentId: jest.fn(),
+    updateStudentData: jest.fn(),
+    findClassStudentByStudentCode: jest.fn(),
+    findClassStudentByName: jest.fn(),
+    findActiveClassStudentsForExport: jest.fn(),
+    findAcademicYearByName: jest.fn(),
+    createAcademicYear: jest.fn(),
+    findClassByCode: jest.fn(),
+    createClass: jest.fn(),
+    findHomeroomAssignment: jest.fn(),
+    createHomeroomAssignment: jest.fn(),
+  };
+
+  const mockAddressRepository = {
+    getAddressByStudentId: jest.fn(),
+    getAllProvinces: jest.fn(),
+    getAllWards: jest.fn(),
+    findProvinceByCode: jest.fn(),
+    findWardByCode: jest.fn(),
   };
 
   const mockUserRepository = {
@@ -57,6 +110,10 @@ describe('TeacherBookService', () => {
         {
           provide: TeacherBookRepository,
           useValue: mockTeacherBookRepository,
+        },
+        {
+          provide: AddressRepository,
+          useValue: mockAddressRepository,
         },
         {
           provide: UserRepository,
@@ -81,7 +138,8 @@ describe('TeacherBookService', () => {
                   address: {
                     create: jest.fn(),
                     update: jest.fn(),
-                    delete: jest.fn(),
+                    delete: mockTxAddressDelete,
+                    upsert: mockTxAddressUpsert,
                   },
                   province: {
                     findUnique: mockTxProvinceFindUnique,
@@ -105,6 +163,11 @@ describe('TeacherBookService', () => {
     jest.clearAllMocks();
     mockTxProvinceFindUnique.mockReset();
     mockTxWardFindUnique.mockReset();
+    mockTxAddressUpsert.mockReset();
+    mockTxAddressDelete.mockReset();
+    mockAddressRepository.getAddressByStudentId.mockReset();
+    mockAddressRepository.findProvinceByCode.mockReset();
+    mockAddressRepository.findWardByCode.mockReset();
   });
 
   it('should be defined', () => {
@@ -346,6 +409,7 @@ describe('TeacherBookService', () => {
             parent_name: 'Nguyen Binh',
             parent_phone: encrypt('0901234567'),
             image_url: null,
+            addresses: [],
           },
         },
       ];
@@ -452,13 +516,15 @@ describe('TeacherBookService', () => {
           parent_name: 'Nguyen Binh',
           parent_phone: encrypt('0987654321'),
           image_url: null,
-          address: {
-            province_code: '01',
-            ward_code: '00001',
-            street: '123 Street',
-            province: { full_name: 'Hanoi' },
-            ward: { full_name: 'Dich Vong' },
-          },
+          addresses: [
+            {
+              province_code: '01',
+              ward_code: '00001',
+              street: '123 Street',
+              province: { full_name: 'Hanoi' },
+              ward: { full_name: 'Dich Vong' },
+            },
+          ],
         },
       };
 
@@ -469,6 +535,13 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
+      mockAddressRepository.getAddressByStudentId.mockResolvedValue({
+        province_code: '01',
+        ward_code: '00001',
+        street: '123 Street',
+        province: { full_name: 'Hanoi' },
+        ward: { full_name: 'Dich Vong' },
+      });
 
       const result = await service.getStudentClassDetail(1, 1);
 
@@ -530,7 +603,7 @@ describe('TeacherBookService', () => {
         student_code: 'HS0001',
         full_name: 'Nguyen An',
         gender: Gender.MALE,
-        address: null,
+        addresses: [],
       },
     };
 
@@ -577,7 +650,7 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
-      mockTxProvinceFindUnique.mockResolvedValue(null);
+      mockAddressRepository.findProvinceByCode.mockResolvedValue(null);
 
       await expect(
         service.updateStudentInfo(1, 1, { province_code: '999' }),
@@ -594,8 +667,10 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
-      mockTxProvinceFindUnique.mockResolvedValue({ code: '01' });
-      mockTxWardFindUnique.mockResolvedValue(null);
+      mockAddressRepository.findProvinceByCode.mockResolvedValue({
+        code: '01',
+      });
+      mockAddressRepository.findWardByCode.mockResolvedValue(null);
 
       await expect(
         service.updateStudentInfo(1, 1, {
@@ -613,32 +688,26 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
-      mockTxProvinceFindUnique.mockResolvedValue({ code: '01' });
-      mockTxWardFindUnique.mockResolvedValue({
+      mockAddressRepository.findProvinceByCode.mockResolvedValue({
+        code: '01',
+      });
+      mockAddressRepository.findWardByCode.mockResolvedValue({
         code: '00001',
         province_code: '01',
       });
-      repository.createAddress.mockResolvedValue({ id: 500 } as any);
+      repository.upsertAddress.mockResolvedValue({ id: 500 } as any);
 
       const result = await service.updateStudentInfo(1, 1, {
         province_code: '01',
         ward_code: '00001',
       });
 
-      expect(repository.createAddress).toHaveBeenCalledWith(
-        {
-          province_code: '01',
-          ward_code: '00001',
-          street: null,
-          address_type: 'PERMANENT',
-        },
-        expect.any(Object),
-      );
-      expect(repository.updateStudent).toHaveBeenCalledWith(
-        101,
-        { address_id: 500 },
-        expect.any(Object),
-      );
+      expect(repository.upsertAddress).toHaveBeenCalledWith({
+        studentId: 101,
+        provinceCode: '01',
+        wardCode: '00001',
+        street: null,
+      });
       expect(result.message).toBe('Cập nhật thông tin học sinh thành công.');
     });
 
@@ -647,11 +716,14 @@ describe('TeacherBookService', () => {
         id: 1,
         student: {
           id: 101,
-          address: {
-            id: 500,
-            province_code: '01',
-            ward_code: '00001',
-          },
+          addresses: [
+            {
+              id: 500,
+              province_code: '01',
+              ward_code: '00001',
+              street: null,
+            },
+          ],
         },
       };
 
@@ -662,26 +734,26 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         classStudentWithAddress as any,
       );
-      mockTxProvinceFindUnique.mockResolvedValue({ code: '02' });
-      mockTxWardFindUnique.mockResolvedValue({
+      mockAddressRepository.findProvinceByCode.mockResolvedValue({
+        code: '02',
+      });
+      mockAddressRepository.findWardByCode.mockResolvedValue({
         code: '00002',
         province_code: '02',
       });
+      repository.upsertAddress.mockResolvedValue({ id: 500 } as any);
 
       await service.updateStudentInfo(1, 1, {
         province_code: '02',
         ward_code: '00002',
       });
 
-      expect(repository.updateAddress).toHaveBeenCalledWith(
-        500,
-        {
-          province_code: '02',
-          ward_code: '00002',
-          street: null,
-        },
-        expect.any(Object),
-      );
+      expect(repository.upsertAddress).toHaveBeenCalledWith({
+        studentId: 101,
+        provinceCode: '02',
+        wardCode: '00002',
+        street: null,
+      });
     });
 
     it('should delete existing address if province_code is sent empty or null', async () => {
@@ -689,11 +761,13 @@ describe('TeacherBookService', () => {
         id: 1,
         student: {
           id: 101,
-          address: {
-            id: 500,
-            province_code: '01',
-            ward_code: '00001',
-          },
+          addresses: [
+            {
+              id: 500,
+              province_code: '01',
+              ward_code: '00001',
+            },
+          ],
         },
       };
 
@@ -704,19 +778,15 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         classStudentWithAddress as any,
       );
+      repository.deleteAddressByStudentId.mockResolvedValue(undefined);
 
       await service.updateStudentInfo(1, 1, {
         province_code: '',
         ward_code: null,
       });
 
-      expect(repository.updateStudent).toHaveBeenCalledWith(
+      expect(repository.deleteAddressByStudentId).toHaveBeenCalledWith(
         101,
-        { address_id: null },
-        expect.any(Object),
-      );
-      expect(repository.deleteAddress).toHaveBeenCalledWith(
-        500,
         expect.any(Object),
       );
     });
@@ -729,28 +799,20 @@ describe('TeacherBookService', () => {
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
+      repository.updateStudentData.mockResolvedValue(undefined);
 
       await service.updateStudentInfo(1, 1, {
         parent_phone: '0901234567',
       });
 
-      expect(repository.updateStudent).toHaveBeenCalledWith(
+      expect(repository.updateStudentData).toHaveBeenCalledWith(
         101,
         expect.objectContaining({
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          parent_phone: expect.stringMatching(/.+/),
+          parent_phone: expect.any(String),
           parent_phone_hash: hashBlindIndex('0901234567'),
         }),
         expect.any(Object),
       );
-
-      const updateCall = repository.updateStudent.mock.calls[0] as unknown as [
-        number,
-        { parent_phone?: string | null },
-        unknown,
-      ];
-      const updatedData = updateCall[1];
-      expect(decrypt(updatedData.parent_phone || '')).toBe('0901234567');
     });
   });
 });

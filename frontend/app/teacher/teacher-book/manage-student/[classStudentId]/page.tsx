@@ -2,24 +2,22 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Edit2,
-  AlertCircle,
-  Camera,
-  UserCheck,
-} from "lucide-react";
+import { ArrowLeft, Edit2, AlertCircle, Camera, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { studentService } from "@/services/student";
 import { StudentDetail } from "@/types";
 import { getClassStudentStatusBadge } from "@/enums/class-student-statuses";
-import StudentDetailView from "@/components/layout/StudentDetailView";
-import StudentEditForm from "@/components/layout/StudentEditForm";
+import StudentDetailView from "@/components/teacher-book/StudentDetailView";
+import StudentEditForm from "@/components/teacher-book/StudentEditForm";
 import { cn } from "@/lib/utils";
 
 interface PageProps {
@@ -45,7 +43,9 @@ export default function StudentDetailPage({ params }: PageProps) {
   const [isLoading, setIsLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [isEditMode, setIsEditMode] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState<"general" | "family">("general");
+  const [activeTab, setActiveTab] = React.useState<"general" | "family">(
+    "general",
+  );
 
   // Fetch student details
   const loadStudentDetails = React.useCallback(async () => {
@@ -66,11 +66,13 @@ export default function StudentDetailPage({ params }: PageProps) {
         response?: { status?: number; data?: { message?: string } };
       };
       if (errorWithResponse.response?.status === 403) {
-        setErrorMsg("Bạn không có quyền truy cập hồ sơ học sinh này (không thuộc lớp chủ nhiệm của bạn).");
+        setErrorMsg(
+          "Bạn không có quyền truy cập hồ sơ học sinh này (không thuộc lớp chủ nhiệm của bạn).",
+        );
       } else {
         setErrorMsg(
           errorWithResponse.response?.data?.message ||
-            "Không thể tải hồ sơ học sinh. Vui lòng thử lại sau."
+            "Không thể tải hồ sơ học sinh. Vui lòng thử lại sau.",
         );
       }
     } finally {
@@ -84,7 +86,6 @@ export default function StudentDetailPage({ params }: PageProps) {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadStudentDetails]);
-
 
   if (isLoading) {
     return (
@@ -140,8 +141,12 @@ export default function StudentDetailPage({ params }: PageProps) {
             <AlertCircle className="h-10 w-10 animate-pulse" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-base font-bold text-foreground">Không thể mở hồ sơ học sinh</h2>
-            <p className="text-xs text-muted-foreground max-w-md">{errorMsg || "Lỗi không xác định"}</p>
+            <h2 className="text-base font-bold text-foreground">
+              Không thể mở hồ sơ học sinh
+            </h2>
+            <p className="text-xs text-muted-foreground max-w-md">
+              {errorMsg || "Lỗi không xác định"}
+            </p>
           </div>
           <Button
             onClick={() => router.push("/teacher/teacher-book/manage-student")}
@@ -179,8 +184,14 @@ export default function StudentDetailPage({ params }: PageProps) {
           <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
             {/* Avatar Section */}
             <div className="relative group/avatar">
-              <Avatar size="default" className="h-20 w-20 rounded-[6px] after:rounded-[6px] border-2 border-border/80 shrink-0 shadow-md">
-                <AvatarImage src={student.image_url ?? undefined} className="rounded-[6px]" />
+              <Avatar
+                size="default"
+                className="h-20 w-20 rounded-[6px] after:rounded-[6px] border-2 border-border/80 shrink-0 shadow-md"
+              >
+                <AvatarImage
+                  src={student.image_url ?? undefined}
+                  className="rounded-[6px]"
+                />
                 <AvatarFallback className="rounded-[6px] text-lg font-bold bg-primary/10 text-primary">
                   {getInitials(student.full_name)}
                 </AvatarFallback>
@@ -189,20 +200,24 @@ export default function StudentDetailPage({ params }: PageProps) {
               {/* Hover Camera Icon (Upload Coming Soon) */}
               {/* Hover Camera Icon (Upload Coming Soon) */}
               <Tooltip>
-                <TooltipTrigger render={
-                  <button
-                    type="button"
-                    disabled
-                    className="absolute inset-0 bg-black/40 text-white rounded-[6px] flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity duration-200 cursor-not-allowed"
-                  >
-                    <Camera className="h-5 w-5" />
-                  </button>
-                } />
-                <TooltipContent side="bottom" className="text-[10px] font-semibold bg-popover border border-border text-popover-foreground rounded-sm py-1 shadow-md">
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      disabled
+                      className="absolute inset-0 bg-black/40 text-white rounded-[6px] flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity duration-200 cursor-not-allowed"
+                    >
+                      <Camera className="h-5 w-5" />
+                    </button>
+                  }
+                />
+                <TooltipContent
+                  side="bottom"
+                  className="text-[10px] font-semibold bg-popover border border-border text-popover-foreground rounded-sm py-1 shadow-md"
+                >
                   Tính năng sắp ra mắt
                 </TooltipContent>
               </Tooltip>
-
             </div>
 
             {/* Student metadata */}
@@ -212,7 +227,12 @@ export default function StudentDetailPage({ params }: PageProps) {
                 <UserCheck className="h-4.5 w-4.5 text-emerald-500 shrink-0" />
               </h2>
               <div className="text-xs text-muted-foreground font-medium flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
-                <span>Mã số: <span className="font-mono font-bold text-foreground">{student.student_code}</span></span>
+                <span>
+                  Mã số:{" "}
+                  <span className="font-mono font-bold text-foreground">
+                    {student.student_code}
+                  </span>
+                </span>
                 <span className="text-muted-foreground/30">•</span>
                 <span>Học sinh lớp chủ nhiệm</span>
               </div>
@@ -241,7 +261,7 @@ export default function StudentDetailPage({ params }: PageProps) {
             "px-4 py-3 text-xs font-bold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
             activeTab === "general"
               ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           Thông tin chung
@@ -253,7 +273,7 @@ export default function StudentDetailPage({ params }: PageProps) {
             "px-4 py-3 text-xs font-bold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
             activeTab === "family"
               ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           Thông tin gia đình

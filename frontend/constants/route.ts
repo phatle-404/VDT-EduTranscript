@@ -10,6 +10,8 @@ export const API_ROUTES = {
   TEACHER_BOOK: {
     HOMEROOM_CLASS: "/teacher-book/homeroom-class",
     STUDENTS: "/teacher-book/students",
+    EXPORT_TEMPLATE: "/teacher-book/students/export-template",
+    IMPORT: "/teacher-book/students/import",
   },
   ADDRESS: {
     PROVINCES: "/addresses/provinces",

@@ -195,38 +195,6 @@ export default function ApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      {/* CSS custom for active tab line transition */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fade-in-up {
-          opacity: 0;
-          animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .hover-spotlight {
-          position: relative;
-        }
-        .hover-spotlight::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          border-left: 2px solid var(--primary);
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.15s ease;
-        }
-        .hover-spotlight:hover::after {
-          opacity: 1;
-        }
-      `}} />
 
       {/* ── [3] Filter Bar ─────────────────────────────────── */}
       <Card className="rounded-sm border border-border bg-card shadow-none">

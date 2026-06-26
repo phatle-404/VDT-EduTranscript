@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -14,6 +15,7 @@ import {
   TeacherBookRepository,
   ClassStudentRow,
 } from '../repositories/teacher-book.repository';
+import { AddressRepository } from '../repositories/address.repository';
 import { UserRepository } from '../repositories/user.repository';
 import {
   HomeroomClassResponseDto,
@@ -28,9 +30,17 @@ import {
   StudentDetailResponseDto,
   UpdateStudentDto,
 } from '../dtos/teacher-book.dto';
-import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
+import * as crypto from 'crypto';
+import {
+  encrypt,
+  decrypt,
+  hashBlindIndex,
+  normalizePhone,
+  normalizeNationalId,
+} from '../common/utils/crypto.util';
 import {
   buildExcelTemplate,
+  ExistingStudentTemplateData,
   parseExcelBuffer,
 } from '../common/utils/excel.util';
 import { MAX_IMPORT_ROWS } from '../common/constants';
@@ -42,10 +52,12 @@ export class TeacherBookService {
     string,
     CreateStudentResponseDto
   >();
+  private readonly importFileHashCache = new Set<string>();
 
   constructor(
     private readonly teacherBookRepository: TeacherBookRepository,
     private readonly userRepository: UserRepository,
+    private readonly addressRepository: AddressRepository,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -315,6 +327,10 @@ export class TeacherBookService {
     codePrefix: string,
     dto: CreateStudentDto,
   ) {
+    dto.national_id = normalizeNationalId(dto.national_id) || undefined;
+    dto.phone = normalizePhone(dto.phone) || undefined;
+    dto.parent_phone = normalizePhone(dto.parent_phone) || undefined;
+
     if (dto.national_id) {
       const nationalIdHash = hashBlindIndex(dto.national_id);
       const existingStudent =
@@ -328,7 +344,7 @@ export class TeacherBookService {
       }
     }
 
-    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return this.teacherBookRepository.transaction(async (tx) => {
       await this.teacherBookRepository.lockClassById(classId, tx);
 
       const lastCode =
@@ -374,20 +390,6 @@ export class TeacherBookService {
         tx,
       );
 
-      let addressId = null;
-      if (dto.province_code || dto.ward_code || dto.street) {
-        const address = await this.teacherBookRepository.createAddress(
-          {
-            province_code: dto.province_code || '',
-            ward_code: dto.ward_code || null,
-            street: dto.street || null,
-            address_type: 'PERMANENT',
-          },
-          tx,
-        );
-        addressId = address.id;
-      }
-
       const student = await this.teacherBookRepository.createStudent(
         {
           user_id: user.id,
@@ -407,11 +409,24 @@ export class TeacherBookService {
           parent_phone_hash: dto.parent_phone
             ? hashBlindIndex(dto.parent_phone)
             : null,
-          address_id: addressId,
           status: 'ACTIVE',
         },
         tx,
       );
+
+      // 2. Tạo bản ghi Address sau khi đã có student.id
+      if (dto.province_code || dto.ward_code || dto.street) {
+        await this.teacherBookRepository.createAddress(
+          {
+            student_id: student.id, // Truyền student_id vào đây để liên kết (Thực thể yếu)
+            province_code: dto.province_code || '',
+            ward_code: dto.ward_code || null,
+            street: dto.street || null,
+            address_type: 'PERMANENT',
+          },
+          tx,
+        );
+      }
 
       const classStudent = await this.teacherBookRepository.createClassStudent(
         {
@@ -503,7 +518,68 @@ export class TeacherBookService {
           .filter(Boolean)
       : [];
 
-    return buildExcelTemplate(excludedOptionals);
+    const assignments =
+      await this.teacherBookRepository.findActiveHomeroomAssignments(
+        teacher.id,
+      );
+    let className = '10A1';
+    let academicYearName = '2025-2026';
+    let classId = 0;
+
+    if (assignments.length > 0) {
+      className = assignments[0].class.name;
+      academicYearName = assignments[0].semester.academic_year.name;
+      classId = assignments[0].class.id;
+    }
+
+    // Query active class students with address relations
+    let mappedStudents: ExistingStudentTemplateData[] = [];
+
+    if (classId > 0) {
+      const classStudents =
+        await this.teacherBookRepository.findActiveClassStudentsForExport(
+          classId,
+        );
+
+      mappedStudents = classStudents.map((cs) => {
+        const s = cs.student;
+
+        const address = s.addresses?.[0] || null;
+
+        return {
+          student_code: s.student_code,
+          full_name: s.full_name,
+          gender: s.gender,
+          date_of_birth: s.date_of_birth,
+          ethnicity: s.ethnicity,
+          phone: decrypt(s.phone) ?? undefined,
+          national_id: decrypt(s.national_id) ?? undefined,
+
+          province_code: address?.province_code ?? '',
+          ward_code: address?.ward_code ?? '',
+          province: address?.province,
+          ward: address?.ward?.full_name
+            ? { full_name: address.ward.full_name }
+            : null,
+          street: address?.street ?? '',
+
+          parent_name: s.parent_name ?? '',
+          parent_phone: decrypt(s.parent_phone) ?? undefined,
+        };
+      });
+    }
+
+    const provinces = await this.addressRepository.getAllProvinces();
+    const wards = await this.addressRepository.getAllWards();
+
+    return buildExcelTemplate(
+      excludedOptionals,
+      className,
+      academicYearName,
+      mappedStudents,
+      provinces,
+      wards,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -518,21 +594,124 @@ export class TeacherBookService {
   async importStudents(
     userId: number,
     fileBuffer: Buffer,
+    importMode: 'CREATE' | 'UPDATE' = 'CREATE',
   ): Promise<ImportStudentsResponseDto> {
     const start = Date.now();
-    this.logger.log(`[AUDIT] importStudents | user_id=${userId}`);
+    this.logger.log(
+      `[AUDIT] importStudents | user_id=${userId} | mode=${importMode}`,
+    );
 
-    // Resolve context once outside loop to avoid redundant queries (Fix H3)
-    const { classId, codePrefix } = await this._resolveTeacherContext(userId);
+    const fileHash = crypto
+      .createHash('sha256')
+      .update(fileBuffer)
+      .digest('hex');
+
+    if (this.importFileHashCache.has(fileHash)) {
+      throw new BadRequestException(
+        'File Excel đang được xử lý hoặc đã được nhập thành công cách đây ít phút. Vui lòng không gửi yêu cầu trùng lặp.',
+      );
+    }
+
+    this.importFileHashCache.add(fileHash);
+    setTimeout(() => {
+      this.importFileHashCache.delete(fileHash);
+    }, 120000);
+
+    const teacher =
+      await this.teacherBookRepository.findTeacherByUserId(userId);
+    if (!teacher || !teacher.user?.is_active) {
+      throw new ForbiddenException(
+        'Tài khoản giáo viên không hợp lệ hoặc đã bị vô hiệu hóa',
+      );
+    }
 
     // Parse Excel file (Fix C1 / expectedHeaders removed)
-    const parsedRows = await parseExcelBuffer(fileBuffer, this.prisma);
+    const parseResult = await parseExcelBuffer(fileBuffer, this.prisma);
+    const { className, academicYearName, rows: parsedRows } = parseResult;
 
     if (parsedRows.length > MAX_IMPORT_ROWS) {
       throw new BadRequestException(
         `File vượt quá giới hạn ${MAX_IMPORT_ROWS} học sinh mỗi lần import`,
       );
     }
+
+    // Find or create AcademicYear (with its semesters: SEMESTER_1, SEMESTER_2)
+    let academicYear =
+      await this.teacherBookRepository.findAcademicYearByName(academicYearName);
+
+    if (!academicYear) {
+      const yearParts = academicYearName.split('-');
+      const startYear = parseInt(yearParts[0].trim(), 10);
+      const endYear = parseInt(yearParts[1].trim(), 10);
+      if (isNaN(startYear) || isNaN(endYear)) {
+        throw new BadRequestException(
+          `Niên khóa "${academicYearName}" không đúng định dạng YYYY-YYYY`,
+        );
+      }
+      academicYear = await this.teacherBookRepository.createAcademicYear({
+        name: academicYearName,
+        start_year: startYear,
+        end_year: endYear,
+      });
+    }
+
+    // Find or create Class
+    const startYearTwoDigits = String(academicYear.start_year).slice(-2);
+    const endYearTwoDigits = String(academicYear.end_year).slice(-2);
+    const classCode = `${className.toUpperCase()}-${startYearTwoDigits}${endYearTwoDigits}`;
+
+    let classRecord =
+      await this.teacherBookRepository.findClassByCode(classCode);
+
+    if (!classRecord) {
+      let gradeLevel: 'GRADE_10' | 'GRADE_11' | 'GRADE_12' = 'GRADE_10';
+      if (className.includes('11')) {
+        gradeLevel = 'GRADE_11';
+      } else if (className.includes('12')) {
+        gradeLevel = 'GRADE_12';
+      }
+      classRecord = await this.teacherBookRepository.createClass({
+        class_code: classCode,
+        name: className,
+        grade_level: gradeLevel,
+        academic_year_id: academicYear.id,
+      });
+    }
+
+    const classId = classRecord.id;
+
+    // Find or create HomeroomAssignment for this teacher, class, and SEMESTER_1 of that AcademicYear
+    const semester1 = academicYear.semesters.find(
+      (s) => s.name === 'SEMESTER_1',
+    );
+    if (!semester1) {
+      throw new InternalServerErrorException(
+        'Không tìm thấy học kỳ 1 của niên khóa này',
+      );
+    }
+
+    const existingAssignment =
+      await this.teacherBookRepository.findHomeroomAssignment({
+        teacher_id: teacher.id,
+        class_id: classId,
+        semester_id: semester1.id,
+      });
+
+    if (!existingAssignment) {
+      await this.teacherBookRepository.createHomeroomAssignment({
+        teacher_id: teacher.id,
+        class_id: classId,
+        semester_id: semester1.id,
+        created_by_user_id: userId,
+        effective_date: new Date(),
+      });
+    }
+
+    // Generate student code prefix
+    const academicYearStart = academicYear.name.split('-')[0].slice(-2);
+    const gradeMatch = classRecord.grade_level.match(/\d+/);
+    const gradeLevelNumber = gradeMatch ? gradeMatch[0].padStart(2, '0') : '00';
+    const codePrefix = `${academicYearStart}${gradeLevelNumber}`;
 
     const failedRows: FailedRowDto[] = [];
     let successCount = 0;
@@ -549,11 +728,68 @@ export class TeacherBookService {
       }
 
       try {
-        await this._runAddStudentTransaction(classId, codePrefix, parsed.dto);
+        if (importMode === 'UPDATE') {
+          // UPDATE MODE Safeguards
+          if (!parsed.studentCode) {
+            throw new BadRequestException(
+              'Mã học sinh không được để trống khi chọn chế độ cập nhật',
+            );
+          }
+
+          const classStudent =
+            await this.teacherBookRepository.findClassStudentByStudentCode(
+              classId,
+              parsed.studentCode,
+            );
+
+          if (!classStudent) {
+            throw new NotFoundException(
+              `Không tìm thấy học sinh có mã ${parsed.studentCode} trong lớp`,
+            );
+          }
+
+          await this.updateStudentInfo(userId, classStudent.id, {
+            full_name: parsed.dto.full_name,
+            gender: parsed.dto.gender,
+            date_of_birth: parsed.dto.date_of_birth,
+            ethnicity: parsed.dto.ethnicity,
+            phone: parsed.dto.phone,
+            national_id: parsed.dto.national_id,
+            parent_name: parsed.dto.parent_name,
+            parent_phone: parsed.dto.parent_phone,
+            province_code: parsed.dto.province_code,
+            ward_code: parsed.dto.ward_code,
+            street: parsed.dto.street,
+          });
+        } else {
+          // CREATE MODE Safeguards: prevent duplicates
+          const existingInClass =
+            await this.teacherBookRepository.findClassStudentByName(
+              classId,
+              parsed.dto.full_name,
+              parsed.dto.date_of_birth || null,
+            );
+
+          if (existingInClass) {
+            throw new ConflictException(
+              `Học sinh "${parsed.dto.full_name}" với ngày sinh này đã tồn tại trong lớp`,
+            );
+          }
+
+          await this._runAddStudentTransaction(classId, codePrefix, parsed.dto);
+        }
         successCount++;
       } catch (err) {
-        const reason =
-          err instanceof Error ? err.message : 'Lỗi không xác định';
+        let reason = 'Lỗi không xác định';
+        if (err instanceof HttpException) {
+          reason = err.message;
+        } else {
+          this.logger.error(
+            `[AUDIT] Database/System error on import row=${parsed.rowIndex} student=${parsed.dto.full_name}:`,
+            err instanceof Error ? err.stack : err,
+          );
+          reason = 'Lỗi cơ sở dữ liệu hoặc xung đột dữ liệu hệ thống';
+        }
         failedRows.push({
           row: parsed.rowIndex,
           full_name: parsed.dto.full_name,
@@ -605,6 +841,9 @@ export class TeacherBookService {
     }
 
     const { student } = classStudent;
+    const address = await this.addressRepository.getAddressByStudentId(
+      student.id,
+    );
 
     return {
       class_student_id: classStudent.id,
@@ -622,11 +861,11 @@ export class TeacherBookService {
       end_date: classStudent.end_date,
       parent_name: student.parent_name,
       parent_phone: student.parent_phone ? decrypt(student.parent_phone) : null,
-      province_code: student.address?.province_code || null,
-      ward_code: student.address?.ward_code || null,
-      province: student.address?.province?.full_name || null,
-      ward: student.address?.ward?.full_name || null,
-      street: student.address?.street || null,
+      province_code: address?.province_code || null,
+      ward_code: address?.ward_code || null,
+      province: address?.province?.full_name || null,
+      ward: address?.ward?.full_name || null,
+      street: address?.street || null,
     };
   }
 
@@ -660,7 +899,17 @@ export class TeacherBookService {
 
     const { student } = classStudent;
 
-    return this.prisma.$transaction(async (tx) => {
+    if (dto.national_id !== undefined) {
+      dto.national_id = normalizeNationalId(dto.national_id) || null;
+    }
+    if (dto.phone !== undefined) {
+      dto.phone = normalizePhone(dto.phone) || null;
+    }
+    if (dto.parent_phone !== undefined) {
+      dto.parent_phone = normalizePhone(dto.parent_phone) || null;
+    }
+
+    return this.teacherBookRepository.transaction(async (tx) => {
       // 1. Kiểm tra trùng CCCD nếu có thay đổi
       if (dto.national_id) {
         const nationalIdHash = hashBlindIndex(dto.national_id);
@@ -678,9 +927,9 @@ export class TeacherBookService {
         }
       }
 
-      // 2. Xử lý logic Địa chỉ (Address)
-      let newAddressId: number | null = null;
-      const currentAddress = student.address;
+      // 2. Xử lý logic Địa chỉ (Address) theo DB mới (Address chứa student_id)
+      // Lấy địa chỉ hiện tại từ mảng addresses (do quan hệ 1-nhiều hoặc 1-1 ở tầng Prisma)
+      const currentAddress = student.addresses?.[0] || null;
 
       const hasAddressInput =
         dto.province_code !== undefined ||
@@ -705,39 +954,28 @@ export class TeacherBookService {
           !provinceCodeVal || provinceCodeVal.trim() === '';
 
         if (isAddressEmpty) {
-          // Trường hợp xoá địa chỉ: set address_id = null trên student, rồi xoá address record cũ
           if (currentAddress) {
-            await this.teacherBookRepository.updateStudent(
+            await this.teacherBookRepository.deleteAddressByStudentId(
               student.id,
-              { address_id: null },
-              tx,
-            );
-            await this.teacherBookRepository.deleteAddress(
-              currentAddress.id,
               tx,
             );
           }
         } else {
-          // Nếu có thông tin địa chỉ, kiểm tra xem có thiếu province_code không
           if (!provinceCodeVal || provinceCodeVal.trim() === '') {
             throw new BadRequestException(
               'Địa chỉ phải có đầy đủ thông tin Tỉnh/Thành phố',
             );
           }
 
-          // Kiểm tra xem tỉnh thành có tồn tại trong database không
-          const provinceExists = await tx.province.findUnique({
-            where: { code: provinceCodeVal },
-          });
+          const provinceExists =
+            await this.addressRepository.findProvinceByCode(provinceCodeVal);
           if (!provinceExists) {
             throw new BadRequestException('Mã Tỉnh/Thành phố không tồn tại');
           }
 
           if (wardCodeVal && wardCodeVal.trim() !== '') {
-            // Kiểm tra xem phường xã có tồn tại trong database không
-            const wardExists = await tx.ward.findUnique({
-              where: { code: wardCodeVal },
-            });
+            const wardExists =
+              await this.addressRepository.findWardByCode(wardCodeVal);
             if (!wardExists) {
               throw new BadRequestException('Mã Phường/Xã không tồn tại');
             }
@@ -748,35 +986,17 @@ export class TeacherBookService {
             }
           }
 
-          if (currentAddress) {
-            // Cập nhật địa chỉ hiện tại
-            await this.teacherBookRepository.updateAddress(
-              currentAddress.id,
-              {
-                province_code: provinceCodeVal,
-                ward_code: wardCodeVal || null,
-                street: streetVal ? streetVal.trim() : null,
-              },
-              tx,
-            );
-          } else {
-            // Tạo địa chỉ mới
-            const newAddress = await this.teacherBookRepository.createAddress(
-              {
-                province_code: provinceCodeVal,
-                ward_code: wardCodeVal || null,
-                street: streetVal ? streetVal.trim() : null,
-                address_type: 'PERMANENT',
-              },
-              tx,
-            );
-            newAddressId = newAddress.id;
-          }
+          await this.teacherBookRepository.upsertAddress({
+            studentId: student.id,
+            provinceCode: provinceCodeVal,
+            wardCode: wardCodeVal || null,
+            street: streetVal ? streetVal.trim() : null,
+          });
         }
       }
 
-      // 3. Chuẩn bị data cập nhật Student
-      const studentUpdateData: Prisma.StudentUncheckedUpdateInput = {};
+      // 3. Chuẩn bị data cập nhật Student (Sử dụng StudentUpdateInput chuẩn của Prisma)
+      const studentUpdateData: Prisma.StudentUpdateInput = {};
 
       if (dto.full_name !== undefined) {
         studentUpdateData.full_name = dto.full_name;
@@ -829,16 +1049,11 @@ export class TeacherBookService {
         }
       }
 
-      if (newAddressId) {
-        studentUpdateData.address_id = newAddressId;
-      }
-
       if (Object.keys(studentUpdateData).length > 0) {
-        await this.teacherBookRepository.updateStudent(
-          student.id,
-          studentUpdateData,
-          tx,
-        );
+        await tx.student.update({
+          where: { id: student.id },
+          data: studentUpdateData,
+        });
       }
 
       return {

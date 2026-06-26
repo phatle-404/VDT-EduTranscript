@@ -110,17 +110,6 @@ export default function TeacherBookLayout({
 
   return (
     <div className="space-y-6">
-      {/* CSS custom for active tab line transition */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes lineGrow {
-          from { transform: scaleX(0); }
-          to { transform: scaleX(1); }
-        }
-        .active-tab-line {
-          animation: lineGrow 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-          transform-origin: center;
-        }
-      `}} />
 
       {/* Global Class Header - Displayed ABOVE tabs */}
       <div className="space-y-1">

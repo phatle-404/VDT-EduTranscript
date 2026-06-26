@@ -252,9 +252,16 @@ export class TeacherBookController {
   async importStudents(
     @CurrentUser() user: JwtPayload,
     @UploadedFile(ParseXlsxFilePipe) file: Express.Multer.File,
+    @Body('importMode') importMode: 'CREATE' | 'UPDATE' = 'CREATE',
   ): Promise<ImportStudentsResponseDto> {
-    this.logger.log(`[AUDIT] User ${user.sub} requested importStudents`);
-    return this.teacherBookService.importStudents(user.sub, file.buffer);
+    this.logger.log(
+      `[AUDIT] User ${user.sub} requested importStudents with mode ${importMode}`,
+    );
+    return this.teacherBookService.importStudents(
+      user.sub,
+      file.buffer,
+      importMode,
+    );
   }
 
   @ApiBearerAuth()

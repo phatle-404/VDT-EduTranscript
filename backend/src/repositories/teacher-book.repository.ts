@@ -49,6 +49,15 @@ export interface ClassStudentRow {
     parent_name: string | null;
     parent_phone: string | null;
     image_url: string | null;
+    addresses: Array<{
+      id: number;
+      province_code: string;
+      ward_code: string | null;
+      street: string | null;
+      address_type: string;
+      province: { full_name: string } | null;
+      ward: { full_name: string | null } | null;
+    }>;
   };
 }
 
@@ -187,6 +196,17 @@ export class TeacherBookRepository {
               parent_name: true,
               parent_phone: true,
               image_url: true,
+              addresses: {
+                select: {
+                  id: true,
+                  province_code: true,
+                  ward_code: true,
+                  street: true,
+                  address_type: true,
+                  province: { select: { full_name: true } },
+                  ward: { select: { full_name: true } },
+                },
+              },
             },
           },
         },
@@ -301,7 +321,7 @@ export class TeacherBookRepository {
       include: {
         student: {
           include: {
-            address: {
+            addresses: {
               include: {
                 province: true,
                 ward: true,
@@ -348,5 +368,179 @@ export class TeacherBookRepository {
     return tx.address.delete({
       where: { id: addressId },
     });
+  }
+
+  // ── AcademicYear ──
+
+  async findAcademicYearByName(name: string) {
+    return this.prisma.academicYear.findUnique({
+      where: { name },
+      include: { semesters: true },
+    });
+  }
+
+  async createAcademicYear(data: {
+    name: string;
+    start_year: number;
+    end_year: number;
+  }) {
+    return this.prisma.academicYear.create({
+      data: {
+        name: data.name,
+        start_year: data.start_year,
+        end_year: data.end_year,
+        semesters: {
+          create: [{ name: 'SEMESTER_1' }, { name: 'SEMESTER_2' }],
+        },
+      },
+      include: { semesters: true },
+    });
+  }
+
+  // ── Class ──
+
+  async findClassByCode(classCode: string) {
+    return this.prisma.class.findUnique({
+      where: { class_code: classCode },
+    });
+  }
+
+  async createClass(data: {
+    class_code: string;
+    name: string;
+    grade_level: GradeLevel;
+    academic_year_id: number;
+  }) {
+    return this.prisma.class.create({ data });
+  }
+
+  // ── HomeroomAssignment ──
+
+  async findHomeroomAssignment(data: {
+    teacher_id: number;
+    class_id: number;
+    semester_id: number;
+  }) {
+    return this.prisma.homeroomAssignment.findFirst({ where: data });
+  }
+
+  async createHomeroomAssignment(data: {
+    teacher_id: number;
+    class_id: number;
+    semester_id: number;
+    created_by_user_id: number;
+    effective_date: Date;
+  }) {
+    return this.prisma.homeroomAssignment.create({ data });
+  }
+
+  // ── ClassStudent queries for export/import ──
+
+  async findActiveClassStudentsForExport(classId: number) {
+    return this.prisma.classStudent.findMany({
+      where: { class_id: classId, status: 'ACTIVE' },
+      select: {
+        student: {
+          select: {
+            id: true,
+            student_code: true,
+            full_name: true,
+            gender: true,
+            date_of_birth: true,
+            ethnicity: true,
+            phone: true,
+            national_id: true,
+            parent_name: true,
+            parent_phone: true,
+            addresses: {
+              select: {
+                province_code: true,
+                ward_code: true,
+                street: true,
+                province: { select: { full_name: true } },
+                ward: { select: { full_name: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { student: { full_name: 'asc' } },
+    });
+  }
+
+  async findClassStudentByStudentCode(classId: number, studentCode: string) {
+    return this.prisma.classStudent.findFirst({
+      where: {
+        class_id: classId,
+        student: { student_code: studentCode },
+      },
+    });
+  }
+
+  async findClassStudentByName(
+    classId: number,
+    fullName: string,
+    dateOfBirth: Date | null,
+  ) {
+    return this.prisma.classStudent.findFirst({
+      where: {
+        class_id: classId,
+        student: {
+          full_name: fullName.trim().toUpperCase(),
+          date_of_birth: dateOfBirth || null,
+        },
+      },
+    });
+  }
+
+  // ── Address operations for updateStudentInfo ──
+
+  async upsertAddress(data: {
+    studentId: number;
+    provinceCode: string;
+    wardCode: string | null;
+    street: string | null;
+  }) {
+    return this.prisma.address.upsert({
+      where: { student_id: data.studentId },
+      update: {
+        province_code: data.provinceCode,
+        ward_code: data.wardCode,
+        street: data.street,
+      },
+      create: {
+        student_id: data.studentId,
+        province_code: data.provinceCode,
+        ward_code: data.wardCode,
+        street: data.street,
+        address_type: 'PERMANENT',
+      },
+    });
+  }
+
+  async deleteAddressByStudentId(
+    studentId: number,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.address.delete({ where: { student_id: studentId } });
+  }
+
+  async updateStudentData(
+    studentId: number,
+    data: Prisma.StudentUpdateInput,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.student.update({ where: { id: studentId }, data });
+  }
+
+  /**
+   * Execute a Prisma interactive transaction
+   */
+  async transaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(fn);
   }
 }
