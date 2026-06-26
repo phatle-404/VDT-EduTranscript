@@ -24,7 +24,7 @@ import type { JwtPayload } from '../common/utils/jwt.util';
 const COOKIE_NAME = 'access_token';
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  sameSite: 'strict' as const,
+  sameSite: 'lax' as const,
   secure: process.env.NODE_ENV === 'production',
   maxAge: 8 * 60 * 60 * 1000, // 8 giờ (ms)
   path: '/',

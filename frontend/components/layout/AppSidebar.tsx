@@ -111,7 +111,7 @@ export default function AppSidebar() {
                   tooltip={mounted ? tab.name : undefined}
                   render={<Link href={tab.href} />}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-[4px] px-3 py-2.5 transition-all duration-200 font-medium text-sm",
+                    "flex w-full items-center gap-3 rounded px-3 py-2.5 transition-all duration-200 font-medium text-sm",
                     active
                       ? "bg-primary text-primary-foreground hover:bg-primary/95"
                       : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"

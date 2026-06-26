@@ -91,7 +91,7 @@ export default function Header() {
             </div>
             <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded-[4px] border border-border bg-card p-1 shadow-md">
+          <DropdownMenuContent align="end" className="w-56 rounded border border-border bg-card p-1 shadow-md">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2 py-1.5 text-xs">
                 <div className="flex flex-col">
@@ -101,14 +101,14 @@ export default function Header() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator className="bg-border my-1" />
-            <DropdownMenuItem className="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground cursor-pointer">
+            <DropdownMenuItem className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground cursor-pointer">
               <User className="h-4 w-4 text-muted-foreground" />
               <span>Tài khoản cá nhân</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border my-1" />
             <DropdownMenuItem
               onClick={logout}
-              className="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
+              className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               <span>Đăng xuất</span>
