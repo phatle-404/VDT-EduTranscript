@@ -250,6 +250,7 @@ model SubjectGradebook {
   approved_by_teacher    Teacher?          @relation("ApprovedByTeacher", fields: [approved_by_teacher_id], references: [id], onDelete: Restrict)
   subject_assignment     SubjectAssignment @relation(fields: [subject_assignment_id], references: [id])
 
+  @@unique([subject_assignment_id])
   @@map("SubjectGradebooks")
 }
 
@@ -269,6 +270,7 @@ model StudentGrade {
   gradebook       SubjectGradebook @relation(fields: [gradebook_id], references: [id])
   student         Student          @relation(fields: [student_id], references: [id])
 
+  @@unique([gradebook_id, student_id])
   @@map("StudentGrades")
 }
 

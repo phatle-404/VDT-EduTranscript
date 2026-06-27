@@ -1,0 +1,447 @@
+/* eslint-disable @typescript-eslint/unbound-method */
+import { Test, TestingModule } from '@nestjs/testing';
+import { GradebookService } from '../services';
+import { GradebookRepository } from '../repositories';
+import { TeacherHelper } from '../common/helpers/teacher.helper';
+import {
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
+import { SemesterName, GradebookStatus, EvaluationType } from '@prisma/client';
+
+describe('GradebookService', () => {
+  let service: GradebookService;
+
+  const mockGradebookRepository = {
+    findActiveClassesByTeacher: jest.fn(),
+    findSubjectAssignments: jest.fn(),
+    findAssignmentById: jest.fn(),
+    upsertGradebook: jest.fn(),
+    findActiveStudentIdsByClassId: jest.fn(),
+    findStudentGradeIdsByGradebookId: jest.fn(),
+    createEmptyStudentGrades: jest.fn(),
+    findStudentsWithGrades: jest.fn(),
+  };
+
+  const mockTeacherHelper = {
+    resolveActiveTeacher: jest.fn(),
+  };
+
+  const mockTeacher = {
+    id: 1,
+    full_name: 'Nguyễn Văn A',
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        GradebookService,
+        {
+          provide: GradebookRepository,
+          useValue: mockGradebookRepository,
+        },
+        {
+          provide: TeacherHelper,
+          useValue: mockTeacherHelper,
+        },
+      ],
+    }).compile();
+
+    service = module.get<GradebookService>(GradebookService);
+    jest.clearAllMocks();
+  });
+
+  describe('getMyClasses', () => {
+    it('should return classes for valid teacher', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findActiveClassesByTeacher.mockResolvedValue([
+        { class: { id: 1, name: '12A1', grade_level: 'GRADE_12' } },
+        { class: { id: 2, name: '12A2', grade_level: 'GRADE_12' } },
+      ]);
+
+      const result = await service.getMyClasses(1, {
+        academic_year: '2025-2026',
+      });
+
+      expect(result.classes).toHaveLength(2);
+      expect(result.classes[0]).toEqual({
+        id: 1,
+        name: '12A1',
+        grade_level: 'GRADE_12',
+      });
+      expect(
+        mockGradebookRepository.findActiveClassesByTeacher,
+      ).toHaveBeenCalledWith(1, '2025-2026', undefined);
+    });
+
+    it('should filter by semester', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findActiveClassesByTeacher.mockResolvedValue([
+        { class: { id: 1, name: '12A1', grade_level: 'GRADE_12' } },
+      ]);
+
+      await service.getMyClasses(1, {
+        academic_year: '2025-2026',
+        semester: SemesterName.SEMESTER_1,
+      });
+
+      expect(
+        mockGradebookRepository.findActiveClassesByTeacher,
+      ).toHaveBeenCalledWith(1, '2025-2026', SemesterName.SEMESTER_1);
+    });
+
+    it('should return empty classes array', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findActiveClassesByTeacher.mockResolvedValue([]);
+
+      const result = await service.getMyClasses(1, {
+        academic_year: '2025-2026',
+      });
+
+      expect(result.classes).toEqual([]);
+    });
+
+    it('should throw NotFoundException when teacher not found', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new NotFoundException('Không tìm thấy hồ sơ giáo viên'),
+      );
+
+      await expect(
+        service.getMyClasses(999, { academic_year: '2025-2026' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ForbiddenException when teacher is inactive', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá'),
+      );
+
+      await expect(
+        service.getMyClasses(1, { academic_year: '2025-2026' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('getSubjectAssignments', () => {
+    const mockAssignment = {
+      id: 10,
+      subject: {
+        id: 1,
+        name: 'Toán',
+        evaluation_type: EvaluationType.SCORE,
+        frequent_score_count: 4,
+      },
+      class: { id: 1, name: '12A1', grade_level: 'GRADE_12' },
+      semester: {
+        id: 1,
+        name: SemesterName.SEMESTER_1,
+        academic_year: { id: 1, name: '2025-2026' },
+      },
+    };
+
+    it('should return assignments for valid teacher', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findSubjectAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+
+      const result = await service.getSubjectAssignments(1, {
+        academic_year: '2025-2026',
+      });
+
+      expect(result.assignments).toHaveLength(1);
+      expect(result.assignments[0].id).toBe(10);
+      expect(result.assignments[0].subject.name).toBe('Toán');
+    });
+
+    it('should filter by semester and class_id', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findSubjectAssignments.mockResolvedValue([
+        mockAssignment,
+      ]);
+
+      await service.getSubjectAssignments(1, {
+        academic_year: '2025-2026',
+        semester: SemesterName.SEMESTER_1,
+        class_id: 1,
+      });
+
+      expect(
+        mockGradebookRepository.findSubjectAssignments,
+      ).toHaveBeenCalledWith(1, '2025-2026', SemesterName.SEMESTER_1, 1);
+    });
+
+    it('should return empty assignments array', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findSubjectAssignments.mockResolvedValue([]);
+
+      const result = await service.getSubjectAssignments(1, {
+        academic_year: '2025-2026',
+      });
+
+      expect(result.assignments).toEqual([]);
+    });
+
+    it('should throw NotFoundException when teacher not found', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new NotFoundException('Không tìm thấy hồ sơ giáo viên'),
+      );
+
+      await expect(
+        service.getSubjectAssignments(999, { academic_year: '2025-2026' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getGradebookData', () => {
+    const mockAssignment = {
+      id: 10,
+      teacher_id: 1,
+      class_id: 1,
+      subject: {
+        id: 1,
+        name: 'Toán',
+        evaluation_type: EvaluationType.SCORE,
+        frequent_score_count: 4,
+      },
+      class: { name: '12A1' },
+      semester: {
+        name: SemesterName.SEMESTER_1,
+        academic_year: { name: '2025-2026' },
+      },
+    };
+
+    const mockGradebook = { id: 100, status: GradebookStatus.DRAFT };
+
+    const mockStudents = [
+      {
+        student_id: 1,
+        student_code: 'HS-001',
+        full_name: 'Trần Văn B',
+        frequent_scores: [8, 9, null, null],
+        score_midterm: 8.5,
+        score_final: 9,
+        average_score: 8.6,
+        remark: null,
+      },
+    ];
+
+    it('should return paginated gradebook data', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1, 2, 3,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [1, 2, 3],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue(
+        mockStudents,
+      );
+
+      const result = await service.getGradebookData(1, 10, {
+        page_no: 1,
+        page_size: 20,
+      });
+
+      expect(result.assignment_id).toBe(10);
+      expect(result.subject.name).toBe('Toán');
+      expect(result.class_name).toBe('12A1');
+      expect(result.semester_name).toBe(SemesterName.SEMESTER_1);
+      expect(result.academic_year_name).toBe('2025-2026');
+      expect(result.status).toBe(GradebookStatus.DRAFT);
+      expect(result.page_no).toBe(1);
+      expect(result.page_size).toBe(20);
+      expect(result.total).toBe(3);
+      expect(result.students).toEqual(mockStudents);
+    });
+
+    it('should auto-create gradebook via upsert when first accessed', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      await service.getGradebookData(1, 10, {});
+
+      expect(mockGradebookRepository.upsertGradebook).toHaveBeenCalledWith(10);
+    });
+
+    it('should sync missing student grades', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1, 2, 3,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [1],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      await service.getGradebookData(1, 10, {});
+
+      expect(
+        mockGradebookRepository.createEmptyStudentGrades,
+      ).toHaveBeenCalledWith(100, [2, 3]);
+    });
+
+    it('should not call createEmptyGrades when no missing students', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1, 2,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [1, 2],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      await service.getGradebookData(1, 10, {});
+
+      expect(
+        mockGradebookRepository.createEmptyStudentGrades,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should use default pagination (page_no=1, page_size=20)', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      const result = await service.getGradebookData(1, 10, {});
+
+      expect(result.page_no).toBe(1);
+      expect(result.page_size).toBe(20);
+    });
+
+    it('should calculate correct total_pages', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue(
+        new Array(25).fill(0).map((_, i) => i + 1),
+      );
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        new Array(25).fill(0).map((_, i) => i + 1),
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      const result = await service.getGradebookData(1, 10, {
+        page_no: 1,
+        page_size: 10,
+      });
+
+      expect(result.total).toBe(25);
+      expect(result.total_pages).toBe(3);
+    });
+
+    it('should set total_pages=1 when total=0', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue(
+        [],
+      );
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      const result = await service.getGradebookData(1, 10, {});
+
+      expect(result.total).toBe(0);
+      expect(result.total_pages).toBe(1);
+    });
+
+    it('should throw NotFoundException when assignment not found', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(null);
+
+      await expect(service.getGradebookData(1, 999, {})).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw ForbiddenException when teacher does not own assignment', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        ...mockAssignment,
+        teacher_id: 99,
+      });
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+
+      await expect(service.getGradebookData(1, 10, {})).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('should throw BadRequestException when page_no exceeds total pages', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1, 2, 3,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [1, 2, 3],
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      await expect(
+        service.getGradebookData(1, 10, { page_no: 10, page_size: 20 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should pass correct params to findStudentsWithGrades', async () => {
+      mockGradebookRepository.findAssignmentById.mockResolvedValue(
+        mockAssignment,
+      );
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue(
+        new Array(15).fill(0).map((_, i) => i + 1),
+      );
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        new Array(15).fill(0).map((_, i) => i + 1),
+      );
+      mockGradebookRepository.findStudentsWithGrades.mockResolvedValue([]);
+
+      await service.getGradebookData(1, 10, { page_no: 2, page_size: 10 });
+
+      expect(
+        mockGradebookRepository.findStudentsWithGrades,
+      ).toHaveBeenCalledWith(1, 100, 4, 2, 10);
+    });
+  });
+});
