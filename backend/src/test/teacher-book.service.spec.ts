@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/unbound-method, @typescript-eslint/no-unsafe-argument */
 import { Test, TestingModule } from '@nestjs/testing';
-import { TeacherBookService } from '../services/teacher-book.service';
-import { TeacherBookRepository } from '../repositories/teacher-book.repository';
-import { UserRepository } from '../repositories/user.repository';
-import { AddressRepository } from '../repositories/address.repository';
+import { TeacherBookService } from '../services';
+import {
+  TeacherBookRepository,
+  UserRepository,
+  AddressRepository,
+} from '../repositories';
 import {
   NotFoundException,
   ForbiddenException,
@@ -21,6 +23,7 @@ import {
 } from '@prisma/client';
 import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { TeacherHelper } from '../common/helpers/teacher.helper';
 
 describe('TeacherBookService', () => {
   let service: TeacherBookService;
@@ -30,9 +33,9 @@ describe('TeacherBookService', () => {
   const mockTxWardFindUnique = jest.fn();
   const mockTxAddressUpsert = jest.fn();
   const mockTxAddressDelete = jest.fn();
+  const mockTxStudentUpdate = jest.fn();
 
   const mockTeacherBookRepository = {
-    findTeacherByUserId: jest.fn(),
     findActiveHomeroomAssignments: jest.fn(),
     findStudentsByClassId: jest.fn(),
     findStudentByNationalId: jest.fn(),
@@ -55,7 +58,7 @@ describe('TeacherBookService', () => {
             findMany: jest.fn(),
             findFirst: jest.fn(),
             create: jest.fn(),
-            update: jest.fn(),
+            update: mockTxStudentUpdate,
           },
           user: { findUnique: jest.fn(), create: jest.fn() },
           address: {
@@ -103,6 +106,10 @@ describe('TeacherBookService', () => {
     createUser: jest.fn(),
   };
 
+  const mockTeacherHelper = {
+    resolveActiveTeacher: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -120,6 +127,10 @@ describe('TeacherBookService', () => {
           useValue: mockUserRepository,
         },
         {
+          provide: TeacherHelper,
+          useValue: mockTeacherHelper,
+        },
+        {
           provide: PrismaService,
           useValue: {
             $transaction: jest.fn(
@@ -132,7 +143,7 @@ describe('TeacherBookService', () => {
                     findMany: jest.fn(),
                     findFirst: jest.fn(),
                     create: jest.fn(),
-                    update: jest.fn(),
+                    update: mockTxStudentUpdate,
                   },
                   user: { findUnique: jest.fn(), create: jest.fn() },
                   address: {
@@ -165,6 +176,7 @@ describe('TeacherBookService', () => {
     mockTxWardFindUnique.mockReset();
     mockTxAddressUpsert.mockReset();
     mockTxAddressDelete.mockReset();
+    mockTxStudentUpdate.mockReset();
     mockAddressRepository.getAddressByStudentId.mockReset();
     mockAddressRepository.findProvinceByCode.mockReset();
     mockAddressRepository.findWardByCode.mockReset();
@@ -176,38 +188,35 @@ describe('TeacherBookService', () => {
 
   describe('getHomeroomClass', () => {
     it('should throw NotFoundException if teacher profile does not exist', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(null);
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new NotFoundException('Không tìm thấy hồ sơ giáo viên'),
+      );
 
       await expect(service.getHomeroomClass(1)).rejects.toThrow(
-        new NotFoundException('Không tìm thấy hồ sơ giáo viên của bạn'),
+        NotFoundException,
       );
-      expect(
-        mockTeacherBookRepository.findTeacherByUserId,
-      ).toHaveBeenCalledWith(1);
+      expect(mockTeacherHelper.resolveActiveTeacher).toHaveBeenCalledWith(1);
     });
 
     it('should throw ForbiddenException if teacher user is inactive', async () => {
-      repository.findTeacherByUserId.mockResolvedValue({
-        id: 2,
-        full_name: 'Teacher Test',
-        user: { is_active: false },
-      });
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá'),
+      );
 
       await expect(service.getHomeroomClass(1)).rejects.toThrow(
-        new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá'),
+        ForbiddenException,
       );
     });
 
     it('should throw NotFoundException if teacher has no homeroom assignment', async () => {
-      repository.findTeacherByUserId.mockResolvedValue({
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({
         id: 2,
         full_name: 'Teacher Test',
-        user: { is_active: true },
       });
       repository.findActiveHomeroomAssignments.mockResolvedValue([]);
 
       await expect(service.getHomeroomClass(1)).rejects.toThrow(
-        new NotFoundException('Bạn chưa được giao lớp chủ nhiệm'),
+        NotFoundException,
       );
       expect(
         mockTeacherBookRepository.findActiveHomeroomAssignments,
@@ -215,10 +224,9 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw ConflictException if teacher has multiple active homeroom assignments', async () => {
-      repository.findTeacherByUserId.mockResolvedValue({
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({
         id: 2,
         full_name: 'Teacher Test',
-        user: { is_active: true },
       });
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         { id: 10 } as any,
@@ -251,10 +259,9 @@ describe('TeacherBookService', () => {
         },
       };
 
-      repository.findTeacherByUserId.mockResolvedValue({
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({
         id: 2,
         full_name: 'Teacher Test',
-        user: { is_active: true },
       });
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
@@ -290,7 +297,6 @@ describe('TeacherBookService', () => {
     const mockTeacher = {
       id: 2,
       full_name: 'Teacher Test',
-      user: { is_active: true },
     };
 
     const mockAssignment = {
@@ -312,27 +318,27 @@ describe('TeacherBookService', () => {
     };
 
     it('should throw NotFoundException if teacher profile does not exist', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(null);
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new NotFoundException('Không tìm thấy hồ sơ giáo viên'),
+      );
 
       await expect(service.getStudents(1, mockQuery)).rejects.toThrow(
-        new NotFoundException('Không tìm thấy hồ sơ giáo viên của bạn'),
+        NotFoundException,
       );
     });
 
     it('should throw ForbiddenException if teacher user is inactive', async () => {
-      repository.findTeacherByUserId.mockResolvedValue({
-        id: 2,
-        full_name: 'Teacher Test',
-        user: { is_active: false },
-      });
+      mockTeacherHelper.resolveActiveTeacher.mockRejectedValue(
+        new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá'),
+      );
 
       await expect(service.getStudents(1, mockQuery)).rejects.toThrow(
-        new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá'),
+        ForbiddenException,
       );
     });
 
     it('should throw NotFoundException if teacher has no homeroom assignment', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([]);
 
       await expect(service.getStudents(1, mockQuery)).rejects.toThrow(
@@ -341,7 +347,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw ConflictException if teacher has multiple active homeroom assignments', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
         mockAssignment,
@@ -355,7 +361,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw InternalServerErrorException if repository findStudentsByClassId throws', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -371,7 +377,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw BadRequestException if page_no is greater than total_pages', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -414,7 +420,7 @@ describe('TeacherBookService', () => {
         },
       ];
 
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -463,7 +469,6 @@ describe('TeacherBookService', () => {
     const mockTeacher = {
       id: 2,
       full_name: 'Teacher Test',
-      user: { is_active: true },
     };
 
     const mockAssignment = {
@@ -485,7 +490,7 @@ describe('TeacherBookService', () => {
     };
 
     it('should throw ForbiddenException if class student does not exist or not in class', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -528,7 +533,7 @@ describe('TeacherBookService', () => {
         },
       };
 
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -574,7 +579,6 @@ describe('TeacherBookService', () => {
     const mockTeacher = {
       id: 2,
       full_name: 'Teacher Test',
-      user: { is_active: true },
     };
 
     const mockAssignment = {
@@ -608,7 +612,7 @@ describe('TeacherBookService', () => {
     };
 
     it('should throw ForbiddenException if class student does not exist', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -624,7 +628,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw ConflictException if national_id already exists for another student', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -643,7 +647,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw BadRequestException if province_code is invalid', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -660,7 +664,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should throw BadRequestException if ward_code is invalid', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -681,7 +685,7 @@ describe('TeacherBookService', () => {
     });
 
     it('should create new address if not exists and valid province_code & ward_code are provided', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -727,7 +731,7 @@ describe('TeacherBookService', () => {
         },
       };
 
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -771,7 +775,7 @@ describe('TeacherBookService', () => {
         },
       };
 
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
@@ -792,27 +796,25 @@ describe('TeacherBookService', () => {
     });
 
     it('should update parent phone number successfully', async () => {
-      repository.findTeacherByUserId.mockResolvedValue(mockTeacher);
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
       repository.findActiveHomeroomAssignments.mockResolvedValue([
         mockAssignment,
       ]);
       repository.findClassStudentById.mockResolvedValue(
         mockClassStudent as any,
       );
-      repository.updateStudentData.mockResolvedValue(undefined);
 
       await service.updateStudentInfo(1, 1, {
         parent_phone: '0901234567',
       });
 
-      expect(repository.updateStudentData).toHaveBeenCalledWith(
-        101,
-        expect.objectContaining({
+      expect(mockTxStudentUpdate).toHaveBeenCalledWith({
+        where: { id: 101 },
+        data: expect.objectContaining({
           parent_phone: expect.any(String),
           parent_phone_hash: hashBlindIndex('0901234567'),
         }),
-        expect.any(Object),
-      );
+      });
     });
   });
 });

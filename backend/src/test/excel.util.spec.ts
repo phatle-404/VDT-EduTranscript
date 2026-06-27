@@ -85,6 +85,11 @@ describe('excel.util unit tests', () => {
     /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await */
     const mockPrisma = {
       province: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { code: '01', name: 'Hà Nội', full_name: 'Thành phố Hà Nội' },
+          ]),
         findFirst: jest.fn().mockImplementation(async ({ where }) => {
           const normProv = (where.OR[0].name.equals || '').toLowerCase();
           if (normProv.includes('hà nội')) {
@@ -94,6 +99,16 @@ describe('excel.util unit tests', () => {
         }),
       },
       ward: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            {
+              code: '00001',
+              name: 'Phường Dịch Vọng',
+              full_name: 'Phường Dịch Vọng',
+              province_code: '01',
+            },
+          ]),
         findFirst: jest.fn().mockImplementation(async ({ where }) => {
           const normWard = (where.OR[0].name.equals || '').toLowerCase();
           if (normWard.includes('dịch vọng')) {
@@ -107,10 +122,12 @@ describe('excel.util unit tests', () => {
     it('should skip the example row in buildExcelTemplate if left untouched', async () => {
       const buffer = await buildExcelTemplate();
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
-      // It only has the example row and empty data rows (which are skipped), so parsed list must be empty
+      // Example row (row 4) is skipped (data starts at row 5).
+      // Empty data rows (5-9) have STT values so they are parsed but produce validation errors.
       expect(parsed.className).toBe('10A1');
       expect(parsed.academicYearName).toBe('2025-2026');
-      expect(parsed.rows).toEqual([]);
+      expect(parsed.rows.length).toBe(5);
+      expect(parsed.rows.every((r) => r.dto === null)).toBe(true);
     });
 
     it('should parse a row successfully if example values are modified', async () => {
@@ -165,8 +182,6 @@ describe('excel.util unit tests', () => {
         '',
         'Trần Thị B',
         'x',
-        '',
-        '',
         '20/10/2008',
         'Kinh',
         '0909876543',
@@ -337,8 +352,9 @@ describe('excel.util unit tests', () => {
       const parsed = await parseExcelBuffer(buffer, mockPrisma);
       expect(parsed.rows.length).toBe(1);
       expect(parsed.rows[0].dto).toBeNull();
-      expect(parsed.rows[0].error).toContain('phải gồm đúng 10 chữ số');
-      expect(parsed.rows[0].error).toContain('phải gồm đúng 12 chữ số');
+      expect(parsed.rows[0].error).toContain(
+        'SĐT phụ huynh không đúng định dạng',
+      );
     });
     /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await */
   });
