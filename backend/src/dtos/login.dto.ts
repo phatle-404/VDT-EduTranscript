@@ -5,11 +5,11 @@ export class LoginDto {
   @ApiProperty({ example: 'admin01', description: 'Tên đăng nhập' })
   @IsString()
   @IsNotEmpty()
-  username: string;
+  username!: string;
 
   @ApiProperty({ example: 'secret123', description: 'Mật khẩu' })
   @IsString()
   @IsNotEmpty()
   @MinLength(6)
-  password: string;
+  password!: string;
 }

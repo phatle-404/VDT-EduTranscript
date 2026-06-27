@@ -24,52 +24,52 @@ import { Transform, Type } from 'class-transformer';
 export class HomeroomClassResponseDto {
   @ApiProperty({ example: 12 })
   @IsInt()
-  homeroom_assignment_id: number;
+  homeroom_assignment_id!: number;
 
   @ApiProperty({ example: 3 })
   @IsInt()
-  teacher_id: number;
+  teacher_id!: number;
 
   @ApiProperty({ example: 5 })
   @IsInt()
-  class_id: number;
+  class_id!: number;
 
   @ApiProperty({ example: '12A1-2526' })
   @IsString()
-  class_code: string;
+  class_code!: string;
 
   @ApiProperty({ example: '12A1' })
   @IsString()
-  class_name: string;
+  class_name!: string;
 
   @ApiProperty({ enum: GradeLevel, example: GradeLevel.GRADE_12 })
   @IsEnum(GradeLevel)
-  grade_level: GradeLevel;
+  grade_level!: GradeLevel;
 
   @ApiProperty({ example: 3 })
   @IsInt()
-  semester_id: number;
+  semester_id!: number;
 
   @ApiProperty({ enum: SemesterName, example: SemesterName.SEMESTER_1 })
   @IsEnum(SemesterName)
-  semester_name: SemesterName;
+  semester_name!: SemesterName;
 
   @ApiProperty({ example: 2 })
   @IsInt()
-  academic_year_id: number;
+  academic_year_id!: number;
 
   @ApiProperty({ example: '2025-2026' })
   @IsString()
-  academic_year_name: string;
+  academic_year_name!: string;
 
   @ApiProperty({ example: '2025-09-01T00:00:00.000Z' })
   @IsDate()
-  effective_date: Date;
+  effective_date!: Date;
 
   @ApiPropertyOptional({ example: null, nullable: true })
   @IsDate()
   @IsOptional()
-  end_date: Date | null;
+  end_date?: Date | null;
 }
 
 export class GetStudentsQueryDto {
@@ -143,19 +143,19 @@ export class GetStudentsQueryDto {
 
 export class StudentInClassResponseDto {
   @ApiProperty()
-  class_student_id: number;
+  class_student_id!: number;
 
   @ApiProperty()
-  student_id: number;
+  student_id!: number;
 
   @ApiProperty()
-  student_code: string;
+  student_code!: string;
 
   @ApiProperty()
-  full_name: string;
+  full_name!: string;
 
   @ApiProperty({ enum: Gender })
-  gender: Gender;
+  gender!: Gender;
 
   @ApiPropertyOptional()
   date_of_birth?: Date | null;
@@ -164,7 +164,7 @@ export class StudentInClassResponseDto {
   ethnicity?: Ethnicity | null;
 
   @ApiProperty({ enum: ClassStudentStatus })
-  class_student_status: ClassStudentStatus;
+  class_student_status!: ClassStudentStatus;
 
   @ApiPropertyOptional()
   parent_name?: string | null;
@@ -176,7 +176,7 @@ export class StudentInClassResponseDto {
   image_url?: string | null;
 
   @ApiProperty()
-  enrolled_date: Date;
+  enrolled_date!: Date;
 
   @ApiPropertyOptional()
   end_date?: Date | null;
@@ -184,45 +184,45 @@ export class StudentInClassResponseDto {
 
 export class GetStudentsResponseDto {
   @ApiProperty({ example: 5 })
-  class_id: number;
+  class_id!: number;
 
   @ApiProperty({ example: '12A1' })
-  class_name: string;
+  class_name!: string;
 
   @ApiProperty({ example: 1 })
-  page_no: number;
+  page_no!: number;
 
   @ApiProperty({ example: 10 })
-  page_size: number;
+  page_size!: number;
 
   @ApiProperty({ example: 15 })
-  total: number;
+  total!: number;
 
   @ApiProperty({ example: 2 })
-  total_pages: number;
+  total_pages!: number;
 
   @ApiProperty({ example: 12 })
-  count_active: number;
+  count_active!: number;
 
   @ApiProperty({ example: 2 })
-  count_transferred: number;
+  count_transferred!: number;
 
   @ApiProperty({ example: 1 })
-  count_withdrawn: number;
+  count_withdrawn!: number;
 
   @ApiProperty({ type: [StudentInClassResponseDto] })
-  students: StudentInClassResponseDto[];
+  students!: StudentInClassResponseDto[];
 }
 
 export class CreateStudentDto {
   @ApiProperty({ example: 'Nguyễn Văn A' })
   @IsString()
   @MaxLength(100)
-  full_name: string;
+  full_name!: string;
 
   @ApiProperty({ enum: Gender, example: Gender.MALE })
   @IsEnum(Gender)
-  gender: Gender;
+  gender!: Gender;
 
   @ApiPropertyOptional({ example: '2008-01-01' })
   @IsOptional()
@@ -284,10 +284,10 @@ export class CreateStudentResponseDto {
   @ApiProperty({
     example: 'Thêm học sinh mới và khởi tạo tài khoản thành công.',
   })
-  message: string;
+  message!: string;
 
   @ApiProperty()
-  data: {
+  data!: {
     class_student_id: number;
     student_id: number;
     student_code: string;
@@ -319,45 +319,45 @@ export class ExportTemplateQueryDto {
 
 export class FailedRowDto {
   @ApiProperty({ example: 3 })
-  row: number;
+  row!: number;
 
   @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
   full_name?: string;
 
   @ApiProperty({ example: 'Giới tính phải là MALE hoặc FEMALE' })
-  reason: string;
+  reason!: string;
 }
 
 export class ImportStudentsResponseDto {
   @ApiProperty({ example: 'Import hoàn tất.' })
-  message: string;
+  message!: string;
 
   @ApiProperty({ example: 10 })
-  total_rows: number;
+  total_rows!: number;
 
   @ApiProperty({ example: 8 })
-  success_count: number;
+  success_count!: number;
 
   @ApiProperty({ type: [FailedRowDto] })
   @IsArray()
-  failed_rows: FailedRowDto[];
+  failed_rows!: FailedRowDto[];
 }
 
 export class StudentDetailResponseDto {
   @ApiProperty()
-  class_student_id: number;
+  class_student_id!: number;
 
   @ApiProperty()
-  student_id: number;
+  student_id!: number;
 
   @ApiProperty()
-  student_code: string;
+  student_code!: string;
 
   @ApiProperty()
-  full_name: string;
+  full_name!: string;
 
   @ApiProperty({ enum: Gender })
-  gender: Gender;
+  gender!: Gender;
 
   @ApiPropertyOptional()
   date_of_birth?: Date | null;
@@ -375,10 +375,10 @@ export class StudentDetailResponseDto {
   image_url?: string | null;
 
   @ApiProperty({ enum: ClassStudentStatus })
-  class_student_status: ClassStudentStatus;
+  class_student_status!: ClassStudentStatus;
 
   @ApiProperty()
-  enrolled_date: Date;
+  enrolled_date!: Date;
 
   @ApiPropertyOptional()
   end_date?: Date | null;

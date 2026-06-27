@@ -1,6 +1,6 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { AddressService } from '../services/address.service';
+import { AddressService } from '../services';
 import { Public } from '../common/decorators/public.decorator';
 
 @ApiTags('Addresses')

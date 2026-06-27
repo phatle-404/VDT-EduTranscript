@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AddressRepository } from '../repositories/address.repository';
+import { AddressRepository } from '../repositories';
 
 @Injectable()
 export class AddressService {

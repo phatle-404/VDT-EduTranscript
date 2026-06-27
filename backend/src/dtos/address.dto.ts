@@ -3,10 +3,10 @@ import { AddressType } from '@prisma/client';
 
 export class AddressResponseDto {
   @ApiProperty({ example: 1 })
-  id: number;
+  id!: number;
 
   @ApiProperty({ example: '01' })
-  province_code: string;
+  province_code!: string;
 
   @ApiPropertyOptional({ example: 'Thành phố Hà Nội', nullable: true })
   province_name?: string | null;
@@ -21,5 +21,5 @@ export class AddressResponseDto {
   street?: string | null;
 
   @ApiProperty({ enum: AddressType, example: AddressType.PERMANENT })
-  address_type: AddressType;
+  address_type!: AddressType;
 }

@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { normalizePhone, normalizeNationalId } from './crypto.util';
+import { EXCEL_DATE_SERIAL_MIN, EXCEL_DATE_SERIAL_MAX } from '../constants';
 
 /**
  * Safely converts an ExcelJS CellValue to a plain string.
@@ -73,7 +74,7 @@ export function cellToDate(value: ExcelJS.CellValue): Date | null {
     return isNaN(d.getTime()) ? null : d;
   }
   if (typeof value === 'number') {
-    if (value > 25000 && value < 60000) {
+    if (value > EXCEL_DATE_SERIAL_MIN && value < EXCEL_DATE_SERIAL_MAX) {
       const d = new Date((value - 25569) * 86400 * 1000);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -245,7 +246,6 @@ export interface WardTemplateData {
 // ---------------------------------------------------------------------------
 
 export async function buildExcelTemplate(
-  _excludedOptionals: string[] = [],
   className = '10A1',
   academicYearName = '2025-2026',
   existingStudents: ExistingStudentTemplateData[] = [],
@@ -256,16 +256,24 @@ export async function buildExcelTemplate(
   workbook.creator = 'VDT-EduTranscript';
   workbook.created = new Date();
 
-  // Reference to prevent unused warning
-  if (_excludedOptionals) {
-    // no-op
-  }
+  buildGuideSheet(workbook);
+  buildDataSheet(workbook, className, academicYearName, existingStudents);
+  buildEthnicitySheet(workbook);
+  const groupedWards = buildWardSheet(workbook, wards);
+  buildProvinceSheet(workbook, provinces, groupedWards);
 
-  // 1. Tab: HuongDanChung
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(new Uint8Array(arrayBuffer));
+}
+
+// ---------------------------------------------------------------------------
+// Sheet builders (private helpers for buildExcelTemplate)
+// ---------------------------------------------------------------------------
+
+function buildGuideSheet(workbook: ExcelJS.Workbook): void {
   const guideSheet = workbook.addWorksheet('HuongDanChung');
   guideSheet.views = [{ showGridLines: true }];
 
-  // Row 1: Merged Title
   guideSheet.mergeCells('A1:D1');
   const titleRow = guideSheet.getRow(1);
   titleRow.height = 35;
@@ -274,7 +282,6 @@ export async function buildExcelTemplate(
   titleCell.font = { bold: true, size: 16, color: { argb: 'FF37474F' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Row 2: Subtitle
   guideSheet.mergeCells('A2:D2');
   const subtitleRow = guideSheet.getRow(2);
   subtitleRow.height = 24;
@@ -284,7 +291,6 @@ export async function buildExcelTemplate(
   subtitleCell.font = { italic: true, size: 10, color: { argb: 'FF78909C' } };
   subtitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Headers (Row 4)
   const guideHeaders = [
     'STT',
     'Tên cột dữ liệu',
@@ -306,7 +312,6 @@ export async function buildExcelTemplate(
     };
   });
 
-  // Populate Guide Rows
   const guideRows = [
     [
       '1',
@@ -410,8 +415,14 @@ export async function buildExcelTemplate(
   guideSheet.getColumn(2).width = 24;
   guideSheet.getColumn(3).width = 12;
   guideSheet.getColumn(4).width = 80;
+}
 
-  // 2. Tab: Danh sách học sinh
+function buildDataSheet(
+  workbook: ExcelJS.Workbook,
+  className: string,
+  academicYearName: string,
+  existingStudents: ExistingStudentTemplateData[],
+): void {
   const sheet = workbook.addWorksheet('Danh sách học sinh');
   sheet.views = [{ showGridLines: true, state: 'frozen', ySplit: 3 }];
 
@@ -420,7 +431,6 @@ export async function buildExcelTemplate(
     width: col.width,
   }));
 
-  // Row 1: Merged Title
   sheet.mergeCells(1, 1, 1, EXCEL_COLUMNS.length);
   const dataTitleRow = sheet.getRow(1);
   dataTitleRow.height = 30;
@@ -429,7 +439,6 @@ export async function buildExcelTemplate(
   dataTitleCell.font = { bold: true, size: 13, color: { argb: 'FF1565C0' } };
   dataTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Row 2: Helper Subtitle
   sheet.mergeCells(2, 1, 2, EXCEL_COLUMNS.length);
   const helpRow = sheet.getRow(2);
   helpRow.height = 22;
@@ -444,7 +453,6 @@ export async function buildExcelTemplate(
   };
   helpCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Row 3: Column Headers
   const headerRow = sheet.addRow(EXCEL_COLUMNS.map((col) => col.header));
   headerRow.height = 24;
   headerRow.eachCell((cell, colNum) => {
@@ -469,7 +477,6 @@ export async function buildExcelTemplate(
     cell.note = colDef.note;
   });
 
-  // Row 4: Example row
   const exampleRowData = EXCEL_COLUMNS.map((col) => col.example);
   const exampleRow = sheet.addRow(exampleRowData);
   exampleRow.height = 20;
@@ -489,7 +496,6 @@ export async function buildExcelTemplate(
     };
   });
 
-  // Row 5+: Data rows
   if (existingStudents && existingStudents.length > 0) {
     existingStudents.forEach((student, idx) => {
       const rowData = EXCEL_COLUMNS.map((col) => {
@@ -552,8 +558,9 @@ export async function buildExcelTemplate(
       });
     }
   }
+}
 
-  // 3. Tab: DanhMucDanToc (Hidden)
+function buildEthnicitySheet(workbook: ExcelJS.Workbook): void {
   const ethLabels = Object.keys(ETHNICITY_LABEL_MAP);
   const ethSheet = workbook.addWorksheet('DanhMucDanToc');
   ethLabels.forEach((label, idx) => {
@@ -561,50 +568,27 @@ export async function buildExcelTemplate(
   });
   ethSheet.state = 'hidden';
 
-  // Apply drop-down list to ethnicity column in data rows
+  const dataSheet = workbook.getWorksheet('Danh sách học sinh');
+  if (!dataSheet) return;
   const ethnicityColIndex =
     EXCEL_COLUMNS.findIndex((c) => c.key === 'ethnicity') + 1;
-  const totalRowsLimit = Math.max(sheet.rowCount + 50, 200);
+  const totalRowsLimit = Math.max(dataSheet.rowCount + 50, 200);
   for (let r = 5; r <= totalRowsLimit; r++) {
-    sheet.getCell(r, ethnicityColIndex).dataValidation = {
+    dataSheet.getCell(r, ethnicityColIndex).dataValidation = {
       type: 'list',
       allowBlank: true,
       formulae: ['=DanhMucDanToc!$A$1:$A$55'],
     };
   }
+}
 
-  // 4. Tab: TinhThanh
-  const provSheet = workbook.addWorksheet('TinhThanh');
-  provSheet.views = [{ showGridLines: true }];
-
-  // Row 1: Merged Title
-  provSheet.mergeCells('A1:C1');
-  const provTitleRow = provSheet.getRow(1);
-  provTitleRow.height = 30;
-  const provTitleCell = provTitleRow.getCell(1);
-  provTitleCell.value = 'DANH MỤC TỈNH THÀNH PHỐ';
-  provTitleCell.font = { bold: true, size: 12, color: { argb: 'FF1565C0' } };
-  provTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-
-  // Headers (Row 2)
-  const provHeaders = ['STT', 'Mã Code', 'Tên Tỉnh/Thành phố'];
-  const provHeaderRow = provSheet.addRow(provHeaders);
-  provHeaderRow.height = 24;
-  provHeaderRow.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF1565C0' },
-    };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
-  });
-
-  // 5. Tab: XaPhuong
+function buildWardSheet(
+  workbook: ExcelJS.Workbook,
+  wards: WardTemplateData[],
+): Map<string, WardTemplateData[]> {
   const wardSheet = workbook.addWorksheet('XaPhuong');
   wardSheet.views = [{ showGridLines: true }];
 
-  // Row 1: Merged Title
   wardSheet.mergeCells('A1:D1');
   const wardTitleRow = wardSheet.getRow(1);
   wardTitleRow.height = 30;
@@ -613,7 +597,6 @@ export async function buildExcelTemplate(
   wardTitleCell.font = { bold: true, size: 12, color: { argb: 'FF2E7D32' } };
   wardTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-  // Headers (Row 2)
   const wardHeaders = [
     'STT',
     'Tỉnh/Thành phố',
@@ -632,7 +615,6 @@ export async function buildExcelTemplate(
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
   });
 
-  // Group wards by province_code for merged cells
   const groupedWards = new Map<string, WardTemplateData[]>();
   wards.forEach((w) => {
     const key = w.province_code || 'UNKNOWN';
@@ -640,16 +622,7 @@ export async function buildExcelTemplate(
     groupedWards.get(key)!.push(w);
   });
 
-  // Calculate start row for each province in XaPhuong sheet
-  const provinceStartRowMap = new Map<string, number>();
-  let tempRow = 3; // Row 1-2 are header
-  groupedWards.forEach((provinceWards, provinceCode) => {
-    provinceStartRowMap.set(provinceCode, tempRow);
-    tempRow += provinceWards.length;
-  });
-
-  // Populate Ward data with merged province cells
-  let wardRowNum = 3; // Start after headers
+  let wardRowNum = 3;
   groupedWards.forEach((provinceWards, provinceCode) => {
     const startRow = wardRowNum;
     const provinceName =
@@ -659,8 +632,8 @@ export async function buildExcelTemplate(
 
     provinceWards.forEach((w, idx) => {
       const row = wardSheet.addRow([
-        wardRowNum - 2, // STT (sequential)
-        idx === 0 ? provinceName : '', // Only write province name on first row
+        wardRowNum - 2,
+        idx === 0 ? provinceName : '',
         w.code,
         w.full_name || w.name,
       ]);
@@ -683,13 +656,10 @@ export async function buildExcelTemplate(
     });
 
     const endRow = wardRowNum - 1;
-
-    // Merge province cells if multiple wards
     if (endRow > startRow) {
       wardSheet.mergeCells(startRow, 2, endRow, 2);
     }
 
-    // Style the merged province cell
     const mergedCell = wardSheet.getCell(startRow, 2);
     mergedCell.alignment = {
       vertical: 'middle',
@@ -704,7 +674,44 @@ export async function buildExcelTemplate(
   wardSheet.getColumn(3).width = 18;
   wardSheet.getColumn(4).width = 30;
 
-  // Populate Province data with hyperlinks to XaPhuong sheet
+  return groupedWards;
+}
+
+function buildProvinceSheet(
+  workbook: ExcelJS.Workbook,
+  provinces: ProvinceTemplateData[],
+  groupedWards: Map<string, WardTemplateData[]>,
+): void {
+  const provSheet = workbook.addWorksheet('TinhThanh');
+  provSheet.views = [{ showGridLines: true }];
+
+  provSheet.mergeCells('A1:C1');
+  const provTitleRow = provSheet.getRow(1);
+  provTitleRow.height = 30;
+  const provTitleCell = provTitleRow.getCell(1);
+  provTitleCell.value = 'DANH MỤC TỈNH THÀNH PHỐ';
+  provTitleCell.font = { bold: true, size: 12, color: { argb: 'FF1565C0' } };
+  provTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  const provHeaders = ['STT', 'Mã Code', 'Tên Tỉnh/Thành phố'];
+  const provHeaderRow = provSheet.addRow(provHeaders);
+  provHeaderRow.height = 24;
+  provHeaderRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF1565C0' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  const provinceStartRowMap = new Map<string, number>();
+  const tempRow = 3;
+  groupedWards.forEach((_provinceWards, provinceCode) => {
+    provinceStartRowMap.set(provinceCode, tempRow);
+  });
+
   provinces.forEach((p, idx) => {
     const row = provSheet.addRow([idx + 1, p.code, p.full_name || p.name]);
     row.height = 20;
@@ -713,7 +720,6 @@ export async function buildExcelTemplate(
     row.getCell(2).numFmt = '@';
     row.getCell(3).alignment = { vertical: 'middle', horizontal: 'left' };
 
-    // Add hyperlink to province name cell
     const startRow = provinceStartRowMap.get(p.code);
     const nameCell = row.getCell(3);
     if (startRow) {
@@ -745,9 +751,6 @@ export async function buildExcelTemplate(
   provSheet.getColumn(1).width = 8;
   provSheet.getColumn(2).width = 15;
   provSheet.getColumn(3).width = 30;
-
-  const arrayBuffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
@@ -788,7 +791,6 @@ export async function parseExcelBuffer(
     );
   }
 
-  // Validate title row (Row 1)
   const titleVal = cellToText(sheet.getRow(1).getCell(1).value).trim();
   const regex =
     /DANH\s+SÁCH\s+HỌC\s+SINH\s+LỚP\s+(.+?)(?:\s*-\s*NIÊN\s+KHÓA\s+([\d\s-]+))?$/i;
@@ -809,16 +811,10 @@ export async function parseExcelBuffer(
     );
   }
 
-  // Validate header row (Row 3)
   const headerRow = sheet.getRow(3);
-  const actualHeaders: string[] = [];
-  const colCount = sheet.columnCount;
-
-  // Create header-to-column index mapping dynamically
   const headerColMap: Record<string, number> = {};
-  for (let i = 1; i <= colCount; i++) {
+  for (let i = 1; i <= sheet.columnCount; i++) {
     const val = cellToText(headerRow.getCell(i).value).trim();
-    actualHeaders.push(val);
     if (val) {
       headerColMap[val] = i;
     }
@@ -853,14 +849,35 @@ export async function parseExcelBuffer(
     );
   }
 
+  // Pre-load province/ward data to avoid N+1 queries
+  const allProvinces = await prisma.province.findMany();
+  const provinceByCode = new Map(allProvinces.map((p) => [p.code, p]));
+  const provinceByName = new Map(
+    allProvinces.map((p) => [p.name.toLowerCase(), p]),
+  );
+  const provinceByFullName = new Map(
+    allProvinces
+      .filter((p) => p.full_name)
+      .map((p) => [p.full_name.toLowerCase(), p]),
+  );
+
+  const allWards = await prisma.ward.findMany();
+  const wardByCode = new Map(allWards.map((w) => [w.code, w]));
+  const wardByName = new Map(
+    allWards.map((w) => [`${w.province_code}:${w.name.toLowerCase()}`, w]),
+  );
+  const wardByFullName = new Map(
+    allWards
+      .filter((w) => w.full_name)
+      .map((w) => [`${w.province_code}:${w.full_name!.toLowerCase()}`, w]),
+  );
+
   const results: ParsedExcelRow[] = [];
   const totalRows = sheet.rowCount;
 
-  // Data rows start at Row 5
   for (let rowIndex = 5; rowIndex <= totalRows; rowIndex++) {
     const row = sheet.getRow(rowIndex);
 
-    // Skip completely empty rows
     let hasValue = false;
     row.eachCell((cell) => {
       if (
@@ -880,7 +897,6 @@ export async function parseExcelBuffer(
 
     const errors: string[] = [];
 
-    // Formula Injection Check
     const hasFormula = (val?: string | null): boolean => {
       if (!val) return false;
       return /^[=+\-@]/.test(val.trim());
@@ -945,101 +961,78 @@ export async function parseExcelBuffer(
       }
     }
 
-    // Resolve administrative names/codes
     let province_code: string | undefined;
     const provinceVal = cellToText(raw['Tỉnh/Thành phố']).trim();
     if (provinceVal) {
-      // 1. Search by exact code first
-      let provMatch = await prisma.province.findUnique({
-        where: { code: provinceVal },
-      });
-
-      // 2. Search by name or full_name
-      if (!provMatch) {
-        provMatch = await prisma.province.findFirst({
-          where: {
-            OR: [
-              { name: { equals: provinceVal, mode: 'insensitive' } },
-              { full_name: { equals: provinceVal, mode: 'insensitive' } },
-            ],
-          },
-        });
-      }
-
-      // 3. Search exact normalized
-      if (!provMatch) {
-        const normProv = provinceVal
-          .toLowerCase()
-          .replace(/^(tỉnh|thành phố|tp\.?)\s+/i, '')
-          .trim();
-        if (normProv) {
-          provMatch = await prisma.province.findFirst({
-            where: {
-              name: { equals: normProv, mode: 'insensitive' },
-            },
-          });
-        }
-      }
-
-      if (provMatch) {
-        province_code = provMatch.code;
+      const provByCode = provinceByCode.get(provinceVal);
+      if (provByCode) {
+        province_code = provByCode.code;
       } else {
-        errors.push(
-          `Không tìm thấy hoặc không xác định chính xác Tỉnh/Thành phố "${provinceVal}"`,
-        );
+        const lower = provinceVal.toLowerCase();
+        const provByName = provinceByName.get(lower);
+        if (provByName) {
+          province_code = provByName.code;
+        } else {
+          const provByFullName = provinceByFullName.get(lower);
+          if (provByFullName) {
+            province_code = provByFullName.code;
+          } else {
+            const normProv = lower
+              .replace(/^(tỉnh|thành phố|tp\.?)\s+/i, '')
+              .trim();
+            const provByNorm = provinceByName.get(normProv);
+            if (provByNorm) {
+              province_code = provByNorm.code;
+            } else {
+              errors.push(
+                `Không tìm thấy hoặc không xác định chính xác Tỉnh/Thành phố "${provinceVal}"`,
+              );
+            }
+          }
+        }
       }
     }
 
     let ward_code: string | undefined;
     const wardVal = cellToText(raw['Phường/Xã']).trim();
     if (wardVal && province_code) {
-      // 1. Search by exact code first
-      let wardMatch = await prisma.ward.findUnique({
-        where: { code: wardVal },
-      });
-      if (wardMatch && wardMatch.province_code !== province_code) {
-        wardMatch = null;
-      }
-
-      // 2. Search exact or full_name exact within same province
-      if (!wardMatch) {
-        wardMatch = await prisma.ward.findFirst({
-          where: {
-            province_code,
-            OR: [
-              { name: { equals: wardVal, mode: 'insensitive' } },
-              { full_name: { equals: wardVal, mode: 'insensitive' } },
-            ],
-          },
-        });
-      }
-
-      // 3. Search exact normalized within same province
-      if (!wardMatch) {
-        const normWard = wardVal
-          .toLowerCase()
-          .replace(/^(phường|xã|thị trấn|tp\.?)\s+/i, '')
-          .trim();
-        if (normWard) {
-          wardMatch = await prisma.ward.findFirst({
-            where: {
-              province_code,
-              name: { equals: normWard, mode: 'insensitive' },
-            },
-          });
-        }
-      }
-
-      if (wardMatch) {
-        ward_code = wardMatch.code;
+      const wardByCodeMatch = wardByCode.get(wardVal);
+      if (wardByCodeMatch && wardByCodeMatch.province_code === province_code) {
+        ward_code = wardByCodeMatch.code;
       } else {
-        errors.push(
-          `Không tìm thấy hoặc không xác định chính xác Phường/Xã "${wardVal}" thuộc Tỉnh/Thành phố đã chọn`,
-        );
+        const key = `${province_code}:${wardVal.toLowerCase()}`;
+        const wardByNameMatch = wardByName.get(key);
+        if (wardByNameMatch) {
+          ward_code = wardByNameMatch.code;
+        } else {
+          const wardByFullNameMatch = wardByFullName.get(key);
+          if (wardByFullNameMatch) {
+            ward_code = wardByFullNameMatch.code;
+          } else {
+            const normWard = wardVal
+              .toLowerCase()
+              .replace(/^(phường|xã|thị trấn|tp\.?)\s+/i, '')
+              .trim();
+            if (normWard) {
+              const normKey = `${province_code}:${normWard}`;
+              const wardByNorm = wardByName.get(normKey);
+              if (wardByNorm) {
+                ward_code = wardByNorm.code;
+              } else {
+                errors.push(
+                  `Không tìm thấy hoặc không xác định chính xác Phường/Xã "${wardVal}" thuộc Tỉnh/Thành phố đã chọn`,
+                );
+              }
+            } else {
+              errors.push(
+                `Không tìm thấy hoặc không xác định chính xác Phường/Xã "${wardVal}" thuộc Tỉnh/Thành phố đã chọn`,
+              );
+            }
+          }
+        }
       }
     }
 
-    // Backend Fallback Validation: Ethnicity Enum Match
     const rawEthnicity = cellToText(raw['Dân tộc']).trim();
     const ethnicityParsed = parseEthnicityFromLabel(rawEthnicity);
     if (rawEthnicity && !ethnicityParsed) {

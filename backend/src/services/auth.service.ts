@@ -5,11 +5,10 @@ import {
   Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { UserRepository } from '../repositories/user.repository';
+import { UserRepository, BlacklistRepository } from '../repositories';
 import { JwtService } from '@nestjs/jwt';
 import { getTokenExpiry, JwtPayload } from '../common/utils/jwt.util';
-import { BlacklistRepository } from '../repositories/blacklist.repository';
-import { LoginDto } from '../dtos/login.dto';
+import { LoginDto } from '../dtos';
 
 @Injectable()
 export class AuthService {
@@ -29,22 +28,20 @@ export class AuthService {
     accessToken: string;
     user: { id: number; username: string; role: string };
   }> {
-    this.logger.log(
-      `[AUDIT] Đăng nhập: Bắt đầu xác thực cho tài khoản: ${dto.username}`,
-    );
+    this.logger.log(`[AUDIT] login | username=${dto.username}`);
 
     const user = await this.userRepository.findUserByUsername(dto.username);
 
     if (!user) {
       this.logger.warn(
-        `[AUDIT] Đăng nhập thất bại: Không tìm thấy tài khoản username: ${dto.username}`,
+        `[AUDIT] login failed | username=${dto.username} | reason=user not found`,
       );
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
     }
 
     if (!user.is_active) {
       this.logger.warn(
-        `[AUDIT] Đăng nhập thất bại: Tài khoản đã bị khóa cho username: ${dto.username}`,
+        `[AUDIT] login failed | username=${dto.username} | reason=account disabled`,
       );
       throw new ForbiddenException('Tài khoản đã bị vô hiệu hoá');
     }
@@ -56,7 +53,7 @@ export class AuthService {
 
     if (!isPasswordValid) {
       this.logger.warn(
-        `[AUDIT] Đăng nhập thất bại: Mật khẩu không chính xác cho username: ${dto.username}`,
+        `[AUDIT] login failed | username=${dto.username} | reason=invalid password`,
       );
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
     }
@@ -64,7 +61,7 @@ export class AuthService {
     const accessToken = this.jwtService.sign({ sub: user.id, role: user.role });
 
     this.logger.log(
-      `[AUDIT] Đăng nhập thành công: User ID ${user.id} (username: ${user.username}, role: ${user.role})`,
+      `[AUDIT] login success | user_id=${user.id} | role=${user.role}`,
     );
 
     return {
@@ -78,11 +75,9 @@ export class AuthService {
    */
   async logout(token: string): Promise<void> {
     const expiresAt = getTokenExpiry(token);
-    this.logger.log(`[AUDIT] Đăng xuất: Bắt đầu vô hiệu hóa token`);
+    this.logger.log(`[AUDIT] logout | invalidating token`);
     await this.blacklistRepository.add(token, expiresAt);
-    this.logger.log(
-      `[AUDIT] Đăng xuất thành công: Token đã được thêm vào danh sách đen`,
-    );
+    this.logger.log(`[AUDIT] logout success | token blacklisted`);
   }
 
   /**
@@ -99,7 +94,7 @@ export class AuthService {
       const isBlacklisted = await this.blacklistRepository.isBlacklisted(token);
       if (isBlacklisted) {
         this.logger.warn(
-          `[AUDIT] Xác thực token thất bại: Token nằm trong danh sách đen`,
+          `[AUDIT] validateToken failed | reason=token blacklisted`,
         );
         throw new UnauthorizedException('Token đã bị thu hồi');
       }
@@ -108,13 +103,13 @@ export class AuthService {
 
       if (!user?.is_active) {
         this.logger.warn(
-          `[AUDIT] Xác thực token thất bại: Tài khoản người dùng ID ${payload.sub} không hoạt động`,
+          `[AUDIT] validateToken failed | user_id=${payload.sub} | reason=account inactive`,
         );
         throw new ForbiddenException('Tài khoản không hoạt động');
       }
 
       this.logger.debug(
-        `[AUDIT] Xác thực token thành công cho user ID ${payload.sub} (role: ${payload.role})`,
+        `[AUDIT] validateToken success | user_id=${payload.sub} | role=${payload.role}`,
       );
       return payload;
     } catch (error) {
@@ -125,10 +120,10 @@ export class AuthService {
         throw error;
       }
       if (error instanceof Error && error.name === 'TokenExpiredError') {
-        this.logger.warn(`[AUDIT] Xác thực token thất bại: Token đã hết hạn`);
+        this.logger.warn(`[AUDIT] validateToken failed | reason=token expired`);
         throw new UnauthorizedException('Token đã hết hạn');
       }
-      this.logger.warn(`[AUDIT] Xác thực token thất bại: Token không hợp lệ`);
+      this.logger.warn(`[AUDIT] validateToken failed | reason=invalid token`);
       throw new UnauthorizedException('Token không hợp lệ');
     }
   }

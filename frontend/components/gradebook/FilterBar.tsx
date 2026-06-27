@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { SubjectAssignment, GradebookFilters } from "@/types/gradebook";
+import { Semester, getSemesterLabel } from "@/enums/gradebook";
 
 interface FilterBarProps {
   assignments: SubjectAssignment[];
@@ -39,7 +40,7 @@ export function FilterBar({ assignments, filters, onFilterChange, isLoading, rig
   };
 
   const handleSemesterChange = (value: string) => {
-    if (currentRealtimeSemester === "SEMESTER_1" && value === "SEMESTER_2") {
+    if (currentRealtimeSemester === Semester.SEMESTER_1 && value === Semester.SEMESTER_2) {
       toast.warning("Chỉ xem được Học kỳ hiện tại", { duration: 3000 });
       return;
     }
@@ -58,9 +59,9 @@ export function FilterBar({ assignments, filters, onFilterChange, isLoading, rig
     );
   }
 
-  const allSemesters = ["SEMESTER_1", "SEMESTER_2"];
-  const activeSemester = filters.semester || "SEMESTER_1";
-  const isHK2Disabled = currentRealtimeSemester === "SEMESTER_1";
+  const allSemesters = [Semester.SEMESTER_1, Semester.SEMESTER_2];
+  const activeSemester = filters.semester || Semester.SEMESTER_1;
+  const isHK2Disabled = currentRealtimeSemester === Semester.SEMESTER_1;
 
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -82,7 +83,7 @@ export function FilterBar({ assignments, filters, onFilterChange, isLoading, rig
         <Tabs value={activeSemester} onValueChange={handleSemesterChange}>
           <TabsList variant="line" className="h-8">
             {allSemesters.map((s) => {
-              const isDisabled = isHK2Disabled && s === "SEMESTER_2";
+              const isDisabled = isHK2Disabled && s === Semester.SEMESTER_2;
               return (
                 <TabsTrigger
                   key={s}
@@ -93,7 +94,7 @@ export function FilterBar({ assignments, filters, onFilterChange, isLoading, rig
                     isDisabled ? "opacity-40 cursor-not-allowed" : ""
                   )}
                 >
-                  {s === "SEMESTER_1" ? "Học kỳ 1" : "Học kỳ 2"}
+                  {getSemesterLabel[s as Semester]}
                 </TabsTrigger>
               );
             })}

@@ -3,25 +3,25 @@ import { UserRole } from '@prisma/client';
 
 export class UserResponseDto {
   @ApiProperty({ example: 1 })
-  id: number;
+  id!: number;
 
   @ApiProperty({ example: 'username123' })
-  username: string;
+  username!: string;
 
   @ApiPropertyOptional({ example: 'Nguyễn Văn A', nullable: true })
   full_name?: string | null;
 
   @ApiProperty({ enum: UserRole, example: UserRole.STUDENT })
-  role: UserRole;
+  role!: UserRole;
 
   @ApiProperty({ example: true })
-  is_active: boolean;
+  is_active!: boolean;
 
   @ApiProperty()
-  created_at: Date;
+  created_at!: Date;
 
   @ApiProperty()
-  updated_at: Date;
+  updated_at!: Date;
 
   // Flattened Student Profile Fields
   @ApiPropertyOptional({ example: 'HS-2026-0001' })

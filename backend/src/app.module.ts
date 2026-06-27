@@ -8,9 +8,9 @@ import { AppService } from './app.service';
 
 import { PrismaModule } from './prisma/prisma.module';
 
-import { CONTROLLERS } from './controllers/index.controller';
-import { SERVICES } from './services/index.service';
-import { REPOSITORIES } from './repositories/index.repository';
+import { CONTROLLERS } from './controllers';
+import { SERVICES } from './services';
+import { REPOSITORIES } from './repositories';
 
 import { AuthGuard } from './common/guards/auth.guard';
 

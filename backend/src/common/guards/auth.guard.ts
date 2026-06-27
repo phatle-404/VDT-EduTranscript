@@ -55,7 +55,7 @@ export class AuthGuard implements CanActivate {
     if (requiredRoles.includes('ANY')) return true;
 
     // Kiểm tra role của user có nằm trong danh sách yêu cầu không
-    const hasRole = requiredRoles.includes(payload.role as UserRole);
+    const hasRole = requiredRoles.includes(payload.role);
     if (!hasRole) {
       throw new ForbiddenException(
         'Bạn không có quyền truy cập tài nguyên này',

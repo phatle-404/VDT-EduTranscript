@@ -18,7 +18,7 @@ export class CloudinaryService implements OnModuleInit {
       api_key: this.configService.get<string>('CLOUDINARY_API_KEY'),
       api_secret: this.configService.get<string>('CLOUDINARY_API_SECRET'),
     });
-    this.logger.log('[AUDIT] CloudinaryService đã được khởi tạo thành công');
+    this.logger.log('[AUDIT] CloudinaryService initialized');
   }
   /**
    * Check file constraints (mime types, emptiness, file size).
@@ -26,22 +26,23 @@ export class CloudinaryService implements OnModuleInit {
   checkFileConstraints(file: Express.Multer.File): void {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
     if (!file.mimetype || !allowedTypes.includes(file.mimetype)) {
-      this.logger.warn(`[AUDIT] Loại tệp không hợp lệ: ${file.mimetype}`);
+      this.logger.warn(
+        `[AUDIT] checkFileConstraints | invalid mime type: ${file.mimetype}`,
+      );
       throw new BadRequestException(
         'Loại tệp không hợp lệ. Cho phép: jpg, png, webp, jpeg',
       );
     }
     if (!file.buffer || file.buffer.length === 0) {
-      this.logger.warn('[AUDIT] Tệp ảnh trống hoặc không đọc được');
+      this.logger.warn('[AUDIT] checkFileConstraints | empty file buffer');
       throw new BadRequestException('Tệp ảnh trống hoặc không đọc được.');
     }
-    // Nạp max file size từ ConfigService, mặc định là 2MB
     const maxFileSize =
       this.configService.get<number>('MAX_FILE_SIZE') ?? 2 * 1024 * 1024;
     if (file.buffer.length > maxFileSize) {
       const maxMb = (maxFileSize / (1024 * 1024)).toFixed(0);
       this.logger.warn(
-        `[AUDIT] Kích thước tệp ${file.buffer.length} bytes vượt quá giới hạn tối đa ${maxMb}MB`,
+        `[AUDIT] checkFileConstraints | file size ${file.buffer.length} exceeds max ${maxMb}MB`,
       );
       throw new BadRequestException(
         `Kích thước tệp vượt quá giới hạn (tối đa ${maxMb}MB)`,
@@ -52,7 +53,7 @@ export class CloudinaryService implements OnModuleInit {
    * Upload image file to Cloudinary.
    */
   async uploadFile(file: Express.Multer.File, folder = 'vdt'): Promise<string> {
-    this.logger.log(`[AUDIT] Bắt đầu tải lên tệp ảnh lên thư mục: ${folder}`);
+    this.logger.log(`[AUDIT] uploadFile | folder=${folder}`);
     this.checkFileConstraints(file);
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
@@ -63,13 +64,11 @@ export class CloudinaryService implements OnModuleInit {
           if (error) {
             const msg =
               (error as { message?: string })?.message || 'Unknown error';
-            this.logger.error(`[AUDIT] Tải lên Cloudinary thất bại: ${msg}`);
+            this.logger.error(`[AUDIT] uploadFile failed | ${msg}`);
             return reject(new BadRequestException(`Upload thất bại: ${msg}`));
           }
           if (!result) {
-            this.logger.error(
-              `[AUDIT] Tải lên Cloudinary thất bại: không có kết quả trả về`,
-            );
+            this.logger.error(`[AUDIT] uploadFile failed | no result returned`);
             return reject(
               new BadRequestException(
                 'Upload thất bại: không có kết quả trả về',
@@ -77,7 +76,7 @@ export class CloudinaryService implements OnModuleInit {
             );
           }
           this.logger.log(
-            `[AUDIT] Tải lên Cloudinary thành công: ${result.secure_url}`,
+            `[AUDIT] uploadFile success | url=${result.secure_url}`,
           );
           resolve(result.secure_url);
         },
@@ -104,31 +103,29 @@ export class CloudinaryService implements OnModuleInit {
   async deleteFile(url: string): Promise<boolean> {
     const publicId = this.extractPublicId(url);
     if (!publicId) {
-      this.logger.warn(`[AUDIT] Không thể trích xuất public ID từ URL: ${url}`);
+      this.logger.warn(
+        `[AUDIT] deleteFile | unable to extract public ID from URL: ${url}`,
+      );
       return false;
     }
-    this.logger.log(
-      `[AUDIT] Bắt đầu xóa tệp trên Cloudinary với publicId: ${publicId}`,
-    );
+    this.logger.log(`[AUDIT] deleteFile | publicId=${publicId}`);
     try {
       const result = (await cloudinary.uploader.destroy(publicId)) as {
         result?: string;
       };
       const isSuccess = result?.result === 'ok';
       if (isSuccess) {
-        this.logger.log(
-          `[AUDIT] Xóa tệp trên Cloudinary thành công với publicId: ${publicId}`,
-        );
+        this.logger.log(`[AUDIT] deleteFile success | publicId=${publicId}`);
       } else {
         this.logger.warn(
-          `[AUDIT] Yêu cầu xóa tệp Cloudinary trả về trạng thái: ${result?.result}`,
+          `[AUDIT] deleteFile | status=${result?.result} | publicId=${publicId}`,
         );
       }
       return isSuccess;
     } catch (error) {
       this.logger.error(
-        `[AUDIT] Lỗi khi xóa tệp Cloudinary với publicId ${publicId}:`,
-        error,
+        `[AUDIT] deleteFile failed | publicId=${publicId}`,
+        error instanceof Error ? error.stack : undefined,
       );
       return false;
     }
@@ -141,7 +138,7 @@ export class CloudinaryService implements OnModuleInit {
     oldUrl?: string,
     folder = 'vdt',
   ): Promise<string> {
-    this.logger.log('[AUDIT] Bắt đầu thay thế tệp ảnh trên Cloudinary');
+    this.logger.log('[AUDIT] editFile | replacing image');
     const newUrl = await this.uploadFile(file, folder);
     if (oldUrl) {
       await this.deleteFile(oldUrl);

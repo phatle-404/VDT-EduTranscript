@@ -1,4 +1,4 @@
-import { EvaluationType, GradebookStatus } from "@/enums/gradebook";
+import { EvaluationType, GradebookStatus, Semester } from "@/enums/gradebook";
 
 export interface SubjectInfo {
   id: number;
@@ -15,7 +15,7 @@ export interface ClassInfo {
 
 export interface SemesterInfo {
   id: number;
-  name: string;
+  name: Semester;
 }
 
 export interface AcademicYearInfo {
@@ -50,11 +50,6 @@ export interface GradebookData {
   academic_year_name: string;
   status: GradebookStatus;
   students: StudentGradeRow[];
-}
-
-export interface GradeCell {
-  value: number | null;
-  isDirty: boolean;
 }
 
 export interface GradebookFilters {

@@ -9,10 +9,9 @@ interface SubjectTabsProps {
   selectedAssignmentId: number | null;
   onSelect: (assignmentId: number) => void;
   isLoading?: boolean;
-  rightSlot?: React.ReactNode;
 }
 
-export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoading, rightSlot }: SubjectTabsProps) {
+export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoading }: SubjectTabsProps) {
   const groupedBySubject = React.useMemo(() => {
     const map = new Map<string, SubjectAssignment[]>();
     assignments.forEach((a) => {
@@ -29,7 +28,6 @@ export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoa
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="px-4 py-3 h-10 animate-pulse bg-muted rounded" />
         ))}
-        <div className="ml-auto">{rightSlot}</div>
       </div>
     );
   }
@@ -57,7 +55,6 @@ export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoa
           </button>
         );
       })}
-      {rightSlot && <div className="ml-auto">{rightSlot}</div>}
     </div>
   );
 }

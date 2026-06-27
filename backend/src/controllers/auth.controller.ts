@@ -14,8 +14,8 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { AuthService } from '../services/auth.service';
-import { LoginDto } from '../dtos/login.dto';
+import { AuthService } from '../services';
+import { LoginDto } from '../dtos';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';

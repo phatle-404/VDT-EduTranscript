@@ -27,7 +27,7 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { Gender, ClassStudentStatus, StudentStatus } from '@prisma/client';
-import { TeacherBookService } from '../services/teacher-book.service';
+import { TeacherBookService } from '../services';
 import {
   HomeroomClassResponseDto,
   GetStudentsQueryDto,
@@ -38,7 +38,7 @@ import {
   ImportStudentsResponseDto,
   StudentDetailResponseDto,
   UpdateStudentDto,
-} from '../dtos/teacher-book.dto';
+} from '../dtos';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../common/utils/jwt.util';
@@ -74,7 +74,7 @@ export class TeacherBookController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<HomeroomClassResponseDto> {
     this.logger.log(
-      `[AUDIT] User ${user.sub} (role: ${user.role}) đang yêu cầu lớp chủ nhiệm`,
+      `[AUDIT] getHomeroomClass | user_id=${user.sub} | role=${user.role}`,
     );
 
     const result = await this.teacherBookService.getHomeroomClass(user.sub);
@@ -89,7 +89,7 @@ export class TeacherBookController {
     res.setHeader('Cache-Control', 'private, max-age=300, must-revalidate');
 
     this.logger.log(
-      `[AUDIT] Trả về lớp chủ nhiệm class_id=${result.class_id} cho giáo viên teacher_id=${result.teacher_id} (Last-Modified: ${lastModified.toUTCString()})`,
+      `[AUDIT] getHomeroomClass done | teacher_id=${result.teacher_id} | class_id=${result.class_id}`,
     );
 
     return result;
@@ -142,7 +142,7 @@ export class TeacherBookController {
     @Query() query: GetStudentsQueryDto,
   ): Promise<GetStudentsResponseDto> {
     this.logger.log(
-      `[AUDIT] User ${user.sub} (role: ${user.role}) đang yêu cầu danh sách học sinh lớp chủ nhiệm`,
+      `[AUDIT] getStudents | user_id=${user.sub} | role=${user.role}`,
     );
     return this.teacherBookService.getStudents(user.sub, query);
   }
@@ -174,7 +174,9 @@ export class TeacherBookController {
     @Body() dto: CreateStudentDto,
     @Headers('x-idempotency-key') idempotencyKey?: string,
   ): Promise<CreateStudentResponseDto> {
-    this.logger.log(`[AUDIT] User ${user.sub} requested addStudent`);
+    this.logger.log(
+      `[AUDIT] addStudent | user_id=${user.sub} | role=${user.role}`,
+    );
     return this.teacherBookService.addStudent(user.sub, dto, idempotencyKey);
   }
 
@@ -205,7 +207,9 @@ export class TeacherBookController {
     @Query() query: ExportTemplateQueryDto,
     @Res() res: Response,
   ): Promise<void> {
-    this.logger.log(`[AUDIT] User ${user.sub} requested exportStudentTemplate`);
+    this.logger.log(
+      `[AUDIT] exportStudentTemplate | user_id=${user.sub} | role=${user.role}`,
+    );
     const buffer = await this.teacherBookService.exportStudentTemplate(
       user.sub,
       query,
@@ -255,7 +259,7 @@ export class TeacherBookController {
     @Body('importMode') importMode: 'CREATE' | 'UPDATE' = 'CREATE',
   ): Promise<ImportStudentsResponseDto> {
     this.logger.log(
-      `[AUDIT] User ${user.sub} requested importStudents with mode ${importMode}`,
+      `[AUDIT] importStudents | user_id=${user.sub} | role=${user.role} | mode=${importMode}`,
     );
     return this.teacherBookService.importStudents(
       user.sub,
@@ -285,7 +289,7 @@ export class TeacherBookController {
     @Param('class_student_id', ParseIntPipe) classStudentId: number,
   ): Promise<StudentDetailResponseDto> {
     this.logger.log(
-      `[AUDIT] User ${user.sub} đang yêu cầu chi tiết học sinh class_student_id=${classStudentId}`,
+      `[AUDIT] getStudentClassDetail | user_id=${user.sub} | role=${user.role} | class_student_id=${classStudentId}`,
     );
     return this.teacherBookService.getStudentClassDetail(
       user.sub,
@@ -322,7 +326,7 @@ export class TeacherBookController {
     @Body() dto: UpdateStudentDto,
   ): Promise<{ message: string; data: { class_student_id: number } }> {
     this.logger.log(
-      `[AUDIT] User ${user.sub} yêu cầu cập nhật học sinh class_student_id=${classStudentId}`,
+      `[AUDIT] updateStudentInfo | user_id=${user.sub} | role=${user.role} | class_student_id=${classStudentId}`,
     );
     return this.teacherBookService.updateStudentInfo(
       user.sub,

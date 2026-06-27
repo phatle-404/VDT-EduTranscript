@@ -1,8 +1,9 @@
 import * as jwt from 'jsonwebtoken';
+import { UserRole } from '../enums/index.enum';
 
 export interface JwtPayload {
   sub: number;
-  role: string;
+  role: UserRole;
   iat?: number;
   exp?: number;
 }

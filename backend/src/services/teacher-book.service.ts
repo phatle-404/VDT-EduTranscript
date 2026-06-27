@@ -14,9 +14,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   TeacherBookRepository,
   ClassStudentRow,
-} from '../repositories/teacher-book.repository';
-import { AddressRepository } from '../repositories/address.repository';
-import { UserRepository } from '../repositories/user.repository';
+  AddressRepository,
+  UserRepository,
+} from '../repositories';
+import { TeacherHelper } from '../common/helpers/teacher.helper';
 import {
   HomeroomClassResponseDto,
   GetStudentsQueryDto,
@@ -29,7 +30,7 @@ import {
   FailedRowDto,
   StudentDetailResponseDto,
   UpdateStudentDto,
-} from '../dtos/teacher-book.dto';
+} from '../dtos';
 import * as crypto from 'crypto';
 import {
   encrypt,
@@ -48,10 +49,12 @@ import { MAX_IMPORT_ROWS } from '../common/constants';
 @Injectable()
 export class TeacherBookService {
   private readonly logger = new Logger(TeacherBookService.name);
+  // DEV-only in-memory idempotency cache. Not suitable for multi-instance deployments.
   private readonly idempotencyCache = new Map<
     string,
     CreateStudentResponseDto
   >();
+  // DEV-only in-memory dedup cache for import files. Not suitable for multi-instance deployments.
   private readonly importFileHashCache = new Set<string>();
 
   constructor(
@@ -59,28 +62,14 @@ export class TeacherBookService {
     private readonly userRepository: UserRepository,
     private readonly addressRepository: AddressRepository,
     private readonly prisma: PrismaService,
+    private readonly teacherHelper: TeacherHelper,
   ) {}
 
   async getHomeroomClass(userId: number): Promise<HomeroomClassResponseDto> {
-    this.logger.log(
-      `[AUDIT] Bắt đầu xử lý lấy lớp chủ nhiệm cho user_id: ${userId}`,
-    );
+    this.logger.log(`[AUDIT] getHomeroomClass | user_id=${userId}`);
 
     // 1. Resolve teacher profile from userId
-    const teacher =
-      await this.teacherBookRepository.findTeacherByUserId(userId);
-    if (!teacher) {
-      this.logger.warn(
-        `[AUDIT] Không tìm thấy hồ sơ giáo viên cho user_id: ${userId}`,
-      );
-      throw new NotFoundException('Không tìm thấy hồ sơ giáo viên của bạn');
-    }
-    if (!teacher.user?.is_active) {
-      this.logger.warn(
-        `[AUDIT] Tài khoản giáo viên đã bị vô hiệu hóa cho user_id: ${userId}`,
-      );
-      throw new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá');
-    }
+    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
     // 2. Fetch active assignments
     const assignments =
@@ -90,14 +79,14 @@ export class TeacherBookService {
 
     if (assignments.length === 0) {
       this.logger.warn(
-        `[AUDIT] Giáo viên teacher_id=${teacher.id} chưa được giao lớp chủ nhiệm`,
+        `[AUDIT] getHomeroomClass | teacher_id=${teacher.id} | reason=no active homeroom assignment`,
       );
       throw new NotFoundException('Bạn chưa được giao lớp chủ nhiệm');
     }
 
     if (assignments.length > 1) {
       this.logger.error(
-        `[AUDIT] [LỖI DỮ LIỆU] Giáo viên teacher_id=${teacher.id} có ${assignments.length} lớp chủ nhiệm hoạt động cùng lúc`,
+        `[AUDIT][DATA_INTEGRITY] teacher_id=${teacher.id} has ${assignments.length} active homeroom assignments`,
       );
       throw new ConflictException(
         'Dữ liệu không nhất quán: nhiều lớp chủ nhiệm đang hoạt động',
@@ -106,7 +95,7 @@ export class TeacherBookService {
 
     const assignment = assignments[0];
     this.logger.log(
-      `[AUDIT] Giáo viên teacher_id=${teacher.id} có lớp chủ nhiệm class_id=${assignment.class.id}`,
+      `[AUDIT] getHomeroomClass success | teacher_id=${teacher.id} | class_id=${assignment.class.id}`,
     );
 
     return {
@@ -140,16 +129,7 @@ export class TeacherBookService {
     );
 
     // 1. Resolve teacher profile from userId
-    const teacher =
-      await this.teacherBookRepository.findTeacherByUserId(userId);
-    if (!teacher) {
-      this.logger.warn(`[AUDIT] Teacher profile not found | user_id=${userId}`);
-      throw new NotFoundException('Không tìm thấy hồ sơ giáo viên của bạn');
-    }
-    if (!teacher.user?.is_active) {
-      this.logger.warn(`[AUDIT] Teacher account disabled | user_id=${userId}`);
-      throw new ForbiddenException('Tài khoản giáo viên đã bị vô hiệu hoá');
-    }
+    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
     // 2. Fetch active assignments
     const assignments =
@@ -208,8 +188,8 @@ export class TeacherBookService {
     }
 
     // 4. Pagination meta
-    const pageSize = query.page_size!;
-    const pageNo = query.page_no!;
+    const pageSize = query.page_size ?? 10;
+    const pageNo = query.page_no ?? 1;
     const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
 
     if (pageNo > totalPages) {
@@ -288,13 +268,8 @@ export class TeacherBookService {
   }
 
   private async _resolveTeacherContext(userId: number) {
-    const teacher =
-      await this.teacherBookRepository.findTeacherByUserId(userId);
-    if (!teacher || !teacher.user?.is_active) {
-      throw new ForbiddenException(
-        'Tài khoản giáo viên không hợp lệ hoặc đã bị vô hiệu hóa',
-      );
-    }
+    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
+
     const assignments =
       await this.teacherBookRepository.findActiveHomeroomAssignments(
         teacher.id,
@@ -503,25 +478,16 @@ export class TeacherBookService {
   ): Promise<Buffer> {
     this.logger.log(`[AUDIT] exportStudentTemplate | user_id=${userId}`);
 
-    const teacher =
-      await this.teacherBookRepository.findTeacherByUserId(userId);
-    if (!teacher || !teacher.user?.is_active) {
-      throw new ForbiddenException(
-        'Tài khoản giáo viên không hợp lệ hoặc đã bị vô hiệu hóa',
-      );
-    }
+    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
-    const excludedOptionals = query.exclude
-      ? query.exclude
-          .split(',')
-          .map((k) => k.trim())
-          .filter(Boolean)
-      : [];
-
+    // Fetch homeroom assignments for this teacher.
+    // NOTE: If teacher has no active assignment, template uses hardcoded sample data.
+    // Ownership scope: only the teacher's own assignments are fetched.
     const assignments =
       await this.teacherBookRepository.findActiveHomeroomAssignments(
         teacher.id,
       );
+    // Fallback sample data when teacher has no active homeroom assignment
     let className = '10A1';
     let academicYearName = '2025-2026';
     let classId = 0;
@@ -573,7 +539,6 @@ export class TeacherBookService {
     const wards = await this.addressRepository.getAllWards();
 
     return buildExcelTemplate(
-      excludedOptionals,
       className,
       academicYearName,
       mappedStudents,
@@ -617,13 +582,7 @@ export class TeacherBookService {
       this.importFileHashCache.delete(fileHash);
     }, 120000);
 
-    const teacher =
-      await this.teacherBookRepository.findTeacherByUserId(userId);
-    if (!teacher || !teacher.user?.is_active) {
-      throw new ForbiddenException(
-        'Tài khoản giáo viên không hợp lệ hoặc đã bị vô hiệu hóa',
-      );
-    }
+    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
     // Parse Excel file (Fix C1 / expectedHeaders removed)
     const parseResult = await parseExcelBuffer(fileBuffer, this.prisma);
@@ -785,8 +744,8 @@ export class TeacherBookService {
           reason = err.message;
         } else {
           this.logger.error(
-            `[AUDIT] Database/System error on import row=${parsed.rowIndex} student=${parsed.dto.full_name}:`,
-            err instanceof Error ? err.stack : err,
+            `[AUDIT] importStudents | row=${parsed.rowIndex} student=${parsed.dto.full_name} | database error`,
+            err instanceof Error ? err.stack : undefined,
           );
           reason = 'Lỗi cơ sở dữ liệu hoặc xung đột dữ liệu hệ thống';
         }
@@ -821,7 +780,7 @@ export class TeacherBookService {
     classStudentId: number,
   ): Promise<StudentDetailResponseDto> {
     this.logger.log(
-      `[AUDIT] Bắt đầu lấy chi tiết học sinh class_student_id=${classStudentId} cho user_id=${userId}`,
+      `[AUDIT] getStudentClassDetail | user_id=${userId} | class_student_id=${classStudentId}`,
     );
 
     const { classId } = await this._resolveTeacherContext(userId);
@@ -833,7 +792,7 @@ export class TeacherBookService {
 
     if (!classStudent) {
       this.logger.warn(
-        `[AUDIT] Không tìm thấy học sinh class_student_id=${classStudentId} thuộc class_id=${classId}`,
+        `[AUDIT] getStudentClassDetail failed | class_student_id=${classStudentId} | class_id=${classId} | reason=not found or unauthorized`,
       );
       throw new ForbiddenException(
         'Không có quyền truy cập thông tin học sinh này hoặc học sinh không tồn tại',
@@ -878,7 +837,7 @@ export class TeacherBookService {
     dto: UpdateStudentDto,
   ): Promise<{ message: string; data: { class_student_id: number } }> {
     this.logger.log(
-      `[AUDIT] Bắt đầu cập nhật học sinh class_student_id=${classStudentId} cho user_id=${userId}`,
+      `[AUDIT] updateStudentInfo | user_id=${userId} | class_student_id=${classStudentId}`,
     );
 
     const { classId } = await this._resolveTeacherContext(userId);
@@ -890,7 +849,7 @@ export class TeacherBookService {
 
     if (!classStudent) {
       this.logger.warn(
-        `[AUDIT] Không tìm thấy học sinh class_student_id=${classStudentId} thuộc class_id=${classId}`,
+        `[AUDIT] updateStudentInfo failed | class_student_id=${classStudentId} | class_id=${classId} | reason=not found or unauthorized`,
       );
       throw new ForbiddenException(
         'Không có quyền chỉnh sửa thông tin học sinh này hoặc học sinh không tồn tại',

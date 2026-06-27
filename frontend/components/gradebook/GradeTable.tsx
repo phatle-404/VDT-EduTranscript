@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudentGradeRow } from "@/types/gradebook";
 import { gradebookService } from "@/services/gradebook";
+import { SKELETON_ROW_COUNT } from "@/enums/gradebook";
 import { FileSpreadsheet } from "lucide-react";
 
 interface GradeTableProps {
@@ -78,7 +79,7 @@ function ScoreInput({
 function TableSkeleton({ frequentScoreCount }: { frequentScoreCount: number }) {
   return (
     <>
-      {Array.from({ length: 8 }).map((_, i) => (
+      {Array.from({ length: SKELETON_ROW_COUNT }).map((_, i) => (
         <TableRow key={i} className="border-b border-neutral-200">
           <TableCell className="w-10 py-1.5">
             <Skeleton className="h-4 w-8 rounded" />
@@ -115,47 +116,47 @@ export function GradeTable({
   onGradesChange,
   isLoading,
 }: GradeTableProps) {
-  const handleScoreChange = (
-    studentId: number,
-    field: string,
-    value: number | null,
-  ) => {
-    const updated = students.map((s) => {
-      if (s.student_id !== studentId) return s;
+  const handleScoreChange = React.useCallback(
+    (studentId: number, field: string, value: number | null) => {
+      const updated = students.map((s) => {
+        if (s.student_id !== studentId) return s;
 
-      const newStudent = { ...s };
+        const newStudent = { ...s };
 
-      if (field.startsWith("frequent_")) {
-        const idx = parseInt(field.split("_")[1], 10);
-        const newScores = [...newStudent.frequent_scores];
-        newScores[idx] = value;
-        newStudent.frequent_scores = newScores;
-      } else if (field === "score_midterm") {
-        newStudent.score_midterm = value;
-      } else if (field === "score_final") {
-        newStudent.score_final = value;
-      } else if (field === "remark") {
-        newStudent.remark = value as unknown as string;
-      }
+        if (field.startsWith("frequent_")) {
+          const idx = parseInt(field.split("_")[1], 10);
+          const newScores = [...newStudent.frequent_scores];
+          newScores[idx] = value;
+          newStudent.frequent_scores = newScores;
+        } else if (field === "score_midterm") {
+          newStudent.score_midterm = value;
+        } else if (field === "score_final") {
+          newStudent.score_final = value;
+        }
 
-      newStudent.average_score = gradebookService.calculateAverage(
-        newStudent.frequent_scores,
-        newStudent.score_midterm,
-        newStudent.score_final,
+        newStudent.average_score = gradebookService.calculateAverage(
+          newStudent.frequent_scores,
+          newStudent.score_midterm,
+          newStudent.score_final,
+        );
+
+        return newStudent;
+      });
+
+      onGradesChange(updated);
+    },
+    [students, onGradesChange],
+  );
+
+  const handleRemarkChange = React.useCallback(
+    (studentId: number, value: string) => {
+      const updated = students.map((s) =>
+        s.student_id === studentId ? { ...s, remark: value } : s,
       );
-
-      return newStudent;
-    });
-
-    onGradesChange(updated);
-  };
-
-  const handleRemarkChange = (studentId: number, value: string) => {
-    const updated = students.map((s) =>
-      s.student_id === studentId ? { ...s, remark: value } : s,
-    );
-    onGradesChange(updated);
-  };
+      onGradesChange(updated);
+    },
+    [students, onGradesChange],
+  );
 
   return (
     <div className="overflow-x-auto">
@@ -263,6 +264,7 @@ export function GradeTable({
                     className="text-center py-0.5 px-0 border-r border-neutral-300"
                   >
                     <ScoreInput
+                      key={`${student.student_id}-freq-${i}-${score}`}
                       value={score}
                       onChange={(v) =>
                         handleScoreChange(
@@ -276,6 +278,7 @@ export function GradeTable({
                 ))}
                 <TableCell className="text-center py-0.5 px-0 border-r border-neutral-300">
                   <ScoreInput
+                    key={`${student.student_id}-mid-${student.score_midterm}`}
                     value={student.score_midterm}
                     onChange={(v) =>
                       handleScoreChange(student.student_id, "score_midterm", v)
@@ -284,6 +287,7 @@ export function GradeTable({
                 </TableCell>
                 <TableCell className="text-center py-0.5 px-0 border-r border-neutral-300">
                   <ScoreInput
+                    key={`${student.student_id}-final-${student.score_final}`}
                     value={student.score_final}
                     onChange={(v) =>
                       handleScoreChange(student.student_id, "score_final", v)

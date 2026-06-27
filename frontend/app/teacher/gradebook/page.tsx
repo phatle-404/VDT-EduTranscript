@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -22,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SubjectAssignment, GradebookData, StudentGradeRow, GradebookFilters } from "@/types/gradebook";
 import { gradebookService } from "@/services/gradebook";
+import { MAX_VISIBLE_PAGES, PAGINATION_DELTA, Semester } from "@/enums/gradebook";
 import { useAuth } from "@/contexts/AuthContext";
 import { Role } from "@/enums/role";
 import { FilterBar } from "@/components/gradebook/FilterBar";
@@ -33,6 +35,7 @@ import { ExportDialog } from "@/components/gradebook/ExportDialog";
 import { ImportDialog } from "@/components/gradebook/ImportDialog";
 
 export default function GradebookPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const isSubjectTeacher = user?.role === Role.TEACHER;
 
@@ -42,7 +45,7 @@ export default function GradebookPage() {
 
   const realtimeSemester = React.useMemo(() => {
     const month = new Date().getMonth();
-    return month <= 0 || month >= 8 ? "SEMESTER_1" : "SEMESTER_2";
+    return month <= 0 || month >= 8 ? Semester.SEMESTER_1 : Semester.SEMESTER_2;
   }, []);
 
   const getDefaultFilters = React.useCallback((): GradebookFilters => {
@@ -59,6 +62,7 @@ export default function GradebookPage() {
   const [selectedAssignmentId, setSelectedAssignmentId] = React.useState<number | null>(null);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
+  const [refreshKey, setRefreshKey] = React.useState(0);
 
   const [isLoadingAssignments, setIsLoadingAssignments] = React.useState(true);
   const [isLoadingGradebook, setIsLoadingGradebook] = React.useState(false);
@@ -68,7 +72,16 @@ export default function GradebookPage() {
 
   const isDirty = React.useMemo(() => {
     if (!originalData || !gradebookData) return false;
-    return JSON.stringify(originalData) !== JSON.stringify(gradebookData.students);
+    if (originalData.length !== gradebookData.students.length) return true;
+    return originalData.some((orig, i) => {
+      const curr = gradebookData.students[i];
+      if (!curr) return true;
+      if (orig.score_midterm !== curr.score_midterm) return true;
+      if (orig.score_final !== curr.score_final) return true;
+      if (orig.remark !== curr.remark) return true;
+      if (orig.frequent_scores.length !== curr.frequent_scores.length) return true;
+      return orig.frequent_scores.some((s, j) => s !== curr.frequent_scores[j]);
+    });
   }, [originalData, gradebookData]);
 
   const totalStudents = gradebookData?.students.length ?? 0;
@@ -76,18 +89,20 @@ export default function GradebookPage() {
   const safePage = Math.min(currentPage, totalPages);
   const startIdx = (safePage - 1) * pageSize;
   const endIdx = Math.min(startIdx + pageSize, totalStudents);
-  const paginatedStudents = gradebookData?.students.slice(startIdx, endIdx) ?? [];
+  const paginatedStudents = React.useMemo(
+    () => gradebookData?.students.slice(startIdx, endIdx) ?? [],
+    [gradebookData, startIdx, endIdx],
+  );
 
   const pageRange = React.useMemo((): (number | "ellipsis")[] => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const delta = 1;
+    if (totalPages <= MAX_VISIBLE_PAGES) return Array.from({ length: totalPages }, (_, i) => i + 1);
     const range: (number | "ellipsis")[] = [];
     range.push(1);
-    if (safePage - delta > 2) range.push("ellipsis");
-    for (let i = Math.max(2, safePage - delta); i <= Math.min(totalPages - 1, safePage + delta); i++) {
+    if (safePage - PAGINATION_DELTA > 2) range.push("ellipsis");
+    for (let i = Math.max(2, safePage - PAGINATION_DELTA); i <= Math.min(totalPages - 1, safePage + PAGINATION_DELTA); i++) {
       range.push(i);
     }
-    if (safePage + delta < totalPages - 1) range.push("ellipsis");
+    if (safePage + PAGINATION_DELTA < totalPages - 1) range.push("ellipsis");
     if (totalPages > 1) range.push(totalPages);
     return range;
   }, [safePage, totalPages]);
@@ -142,7 +157,7 @@ export default function GradebookPage() {
         const data = await gradebookService.getGradebookData(selectedAssignmentId);
         if (!controller.signal.aborted) {
           setGradebookData(data);
-          setOriginalData(data ? [...data.students.map((s) => ({ ...s }))] : null);
+          setOriginalData(data ? data.students.map((s) => ({ ...s, frequent_scores: [...s.frequent_scores] })) : null);
           setCurrentPage(1);
         }
       } catch {
@@ -157,65 +172,67 @@ export default function GradebookPage() {
     };
     loadGradebook();
     return () => controller.abort();
-  }, [selectedAssignmentId]);
+  }, [selectedAssignmentId, refreshKey]);
 
-  const handleFilterChange = (partial: Partial<GradebookFilters>) => {
+  const handleFilterChange = React.useCallback((partial: Partial<GradebookFilters>) => {
     setFilters((prev) => ({ ...prev, ...partial }));
     setSelectedAssignmentId(null);
-  };
+  }, []);
 
-  const handleSubjectSelect = (assignmentId: number) => {
+  const handleSubjectSelect = React.useCallback((assignmentId: number) => {
     if (isDirty) {
       toast.warning("Bạn có thay đổi chưa lưu. Vui lòng lưu trước khi chuyển môn.");
       return;
     }
     setSelectedAssignmentId(assignmentId);
-  };
+  }, [isDirty]);
 
-  const handleGradesChange = (updatedStudents: StudentGradeRow[]) => {
+  const handleGradesChange = React.useCallback((updatedStudents: StudentGradeRow[]) => {
     if (gradebookData) {
       setGradebookData({ ...gradebookData, students: updatedStudents });
     }
-  };
+  }, [gradebookData]);
 
-  const handleSave = async () => {
+  const handleSave = React.useCallback(async () => {
     if (!gradebookData || !isDirty) return;
     setIsSaving(true);
     try {
       await gradebookService.saveGradebook(gradebookData.assignment_id, gradebookData.students);
-      setOriginalData([...gradebookData.students.map((s) => ({ ...s }))]);
+      setOriginalData(gradebookData.students.map((s) => ({ ...s, frequent_scores: [...s.frequent_scores] })));
       toast.success("Lưu điểm thành công!");
     } catch {
       toast.error("Lưu điểm thất bại. Vui lòng thử lại.");
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [gradebookData, isDirty]);
 
-  const handleExport = () => {
+  const handleExport = React.useCallback(() => {
     setExportOpen(true);
-  };
+  }, []);
 
-  const handleImport = () => {
+  const handleImport = React.useCallback(() => {
     setImportOpen(true);
-  };
+  }, []);
 
-  const handleExportConfirm = async (scope: "class" | "all") => {
+  const handleExportConfirm = React.useCallback(async (scope: "class" | "all") => {
+    // TODO: implement real Excel export when backend endpoint is ready
     toast.success(`Đang xuất Excel (${scope === "class" ? "lớp hiện tại" : "tất cả lớp"})...`);
-  };
+  }, []);
 
-  const handleImportComplete = () => {
-    if (selectedAssignmentId) {
-      setSelectedAssignmentId(null);
-      setTimeout(() => setSelectedAssignmentId(selectedAssignmentId), 100);
-    }
-  };
+  const handleImportComplete = React.useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  const handleUnsavedConfirm = React.useCallback(() => {
+    router.back();
+  }, [router]);
 
   return (
     <div className="space-y-4">
       <UnsavedWarning
         isDirty={isDirty}
-        onConfirm={() => {}}
+        onConfirm={handleUnsavedConfirm}
         onCancel={() => {}}
       />
 

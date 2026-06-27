@@ -4,35 +4,35 @@ import {
   StudentGradeRow,
   GradebookFilters,
 } from "@/types/gradebook";
-import { EvaluationType, GradebookStatus } from "@/enums/gradebook";
+import { EvaluationType, GradebookStatus, Semester } from "@/enums/gradebook";
 
 const MOCK_SUBJECT_ASSIGNMENTS: SubjectAssignment[] = [
   {
     id: 1,
     subject: { id: 1, name: "Toán học", evaluation_type: EvaluationType.SCORE, frequent_score_count: 4 },
     class: { id: 1, name: "10A1", grade_level: "GRADE_10" },
-    semester: { id: 1, name: "SEMESTER_1" },
+    semester: { id: 1, name: Semester.SEMESTER_1 },
     academic_year: { id: 1, name: "2025-2026" },
   },
   {
     id: 2,
     subject: { id: 2, name: "Vật lý", evaluation_type: EvaluationType.SCORE, frequent_score_count: 3 },
     class: { id: 1, name: "10A1", grade_level: "GRADE_10" },
-    semester: { id: 1, name: "SEMESTER_1" },
+    semester: { id: 1, name: Semester.SEMESTER_1 },
     academic_year: { id: 1, name: "2025-2026" },
   },
   {
     id: 3,
     subject: { id: 1, name: "Toán học", evaluation_type: EvaluationType.SCORE, frequent_score_count: 4 },
     class: { id: 1, name: "10A1", grade_level: "GRADE_10" },
-    semester: { id: 2, name: "SEMESTER_2" },
+    semester: { id: 2, name: Semester.SEMESTER_2 },
     academic_year: { id: 1, name: "2025-2026" },
   },
   {
     id: 4,
     subject: { id: 2, name: "Vật lý", evaluation_type: EvaluationType.SCORE, frequent_score_count: 3 },
     class: { id: 1, name: "10A1", grade_level: "GRADE_10" },
-    semester: { id: 2, name: "SEMESTER_2" },
+    semester: { id: 2, name: Semester.SEMESTER_2 },
     academic_year: { id: 1, name: "2025-2026" },
   },
 ];
@@ -67,6 +67,9 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const MIDTERM_WEIGHT = 2;
+const FINAL_WEIGHT = 3;
+
 function calculateAverage(scores: (number | null)[], midterm: number | null, final: number | null): number | null {
   const validScores = scores.filter((s): s is number => s !== null);
   if (validScores.length === 0 && midterm === null && final === null) return null;
@@ -75,8 +78,8 @@ function calculateAverage(scores: (number | null)[], midterm: number | null, fin
   let count = 0;
 
   validScores.forEach((s) => { total += s; count++; });
-  if (midterm !== null) { total += midterm * 2; count += 2; }
-  if (final !== null) { total += final * 3; count += 3; }
+  if (midterm !== null) { total += midterm * MIDTERM_WEIGHT; count += MIDTERM_WEIGHT; }
+  if (final !== null) { total += final * FINAL_WEIGHT; count += FINAL_WEIGHT; }
 
   return count > 0 ? Math.round((total / count) * 10) / 10 : null;
 }
@@ -107,13 +110,14 @@ export const gradebookService = {
       assignment_id: assignment.id,
       subject: assignment.subject,
       class_name: assignment.class.name,
-      semester_name: assignment.semester.name === "SEMESTER_1" ? "Học kỳ I" : "Học kỳ II",
+      semester_name: assignment.semester.name === Semester.SEMESTER_1 ? "Học kỳ I" : "Học kỳ II",
       academic_year_name: assignment.academic_year.name,
       status: GradebookStatus.DRAFT,
       students,
     };
   },
 
+  // TODO: implement real API call
   async saveGradebook(assignmentId: number, students: StudentGradeRow[]): Promise<{ success: boolean }> {
     void assignmentId;
     void students;
@@ -122,24 +126,4 @@ export const gradebookService = {
   },
 
   calculateAverage,
-
-  getUniqueYears(assignments: SubjectAssignment[]): string[] {
-    const years = new Set(assignments.map((a) => a.academic_year.name));
-    return Array.from(years);
-  },
-
-  getUniqueClasses(assignments: SubjectAssignment[], year?: string): { id: number; name: string }[] {
-    const filtered = year ? assignments.filter((a) => a.academic_year.name === year) : assignments;
-    const classMap = new Map<number, string>();
-    filtered.forEach((a) => classMap.set(a.class.id, a.class.name));
-    return Array.from(classMap.entries()).map(([id, name]) => ({ id, name }));
-  },
-
-  getUniqueSemesters(assignments: SubjectAssignment[], year?: string, classId?: number): string[] {
-    let filtered = assignments;
-    if (year) filtered = filtered.filter((a) => a.academic_year.name === year);
-    if (classId) filtered = filtered.filter((a) => a.class.id === classId);
-    const semesters = new Set(filtered.map((a) => a.semester.name));
-    return Array.from(semesters);
-  },
 };

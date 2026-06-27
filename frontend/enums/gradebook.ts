@@ -21,3 +21,18 @@ export const getEvaluationTypeLabel: Record<EvaluationType, string> = {
   [EvaluationType.SCORE]: "Điểm số",
   [EvaluationType.REMARK]: "Nhận xét",
 };
+
+export enum Semester {
+  SEMESTER_1 = "SEMESTER_1",
+  SEMESTER_2 = "SEMESTER_2",
+}
+
+export const getSemesterLabel: Record<Semester, string> = {
+  [Semester.SEMESTER_1]: "Học kỳ 1",
+  [Semester.SEMESTER_2]: "Học kỳ 2",
+};
+
+export const MAX_PAGE_SIZE = 50;
+export const SKELETON_ROW_COUNT = 8;
+export const MAX_VISIBLE_PAGES = 7;
+export const PAGINATION_DELTA = 1;

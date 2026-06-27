@@ -5,8 +5,8 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { UserService } from '../services/user.service';
-import { UserResponseDto } from '../dtos/user.dto';
+import { UserService } from '../services';
+import { UserResponseDto } from '../dtos';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../common/utils/jwt.util';
