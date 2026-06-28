@@ -14,6 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Upload, Loader2, FileSpreadsheet } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { gradebookService } from "@/services/gradebook";
+import { GradebookFilters } from "@/types/gradebook";
+import { MAX_FILE_SIZE, ALLOWED_EXCEL_EXTENSIONS } from "@/constants/gradebook";
 
 interface SheetInfo {
   name: string;
@@ -24,9 +27,15 @@ interface ImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onImportComplete: () => void;
+  filters: GradebookFilters;
 }
 
-export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDialogProps) {
+export function ImportDialog({
+  open,
+  onOpenChange,
+  onImportComplete,
+  filters,
+}: ImportDialogProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [isUploading, setIsUploading] = React.useState(false);
@@ -41,11 +50,16 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
 
   const validateFile = (file: File): boolean => {
     const ext = file.name.split(".").pop()?.toLowerCase();
-    if (ext !== "xlsx" && ext !== "xls") {
+    if (
+      !ext ||
+      !ALLOWED_EXCEL_EXTENSIONS.includes(
+        ext as (typeof ALLOWED_EXCEL_EXTENSIONS)[number],
+      )
+    ) {
       toast.error("Vui lòng chọn file Excel hợp lệ (.xlsx hoặc .xls)");
       return false;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_FILE_SIZE) {
       toast.error("Dung lượng file tối đa là 5MB");
       return false;
     }
@@ -96,36 +110,46 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
     if (!selectedFile) return;
     setIsUploading(true);
 
-    const uploadToast = toast.loading("Đang tải file lên...");
+    const uploadToast = toast.loading("Đang đọc dữ liệu file Excel...");
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      const mockSheets: SheetInfo[] = [
-        { name: "DiemmonToan", rowCount: 35 },
-        { name: "TongHop", rowCount: 35 },
-      ];
-      setSheets(mockSheets);
-      toast.success("Tải file thành công!", { id: uploadToast });
+      const res = await gradebookService.previewImportExcel(selectedFile);
+      setSheets(res.data.sheets);
+      toast.success("Đọc file Excel thành công!", { id: uploadToast });
     } catch {
-      toast.error("Tải file thất bại. Vui lòng thử lại.", { id: uploadToast });
+      toast.error("Không thể đọc thông tin file Excel. Vui lòng thử lại.", {
+        id: uploadToast,
+      });
     } finally {
       setIsUploading(false);
     }
   };
 
   const handleConfirmImport = async () => {
+    if (!selectedFile) return;
     setIsUploading(true);
-    const importToast = toast.loading("Đang nhập điểm từ file Excel...");
+    const importToast = toast.loading(
+      "Đang nhập điểm từ file Excel vào cơ sở dữ liệu...",
+    );
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      toast.success("Nhập điểm thành công!", { id: importToast });
-      onImportComplete();
-      onOpenChange(false);
-      resetState();
-    } catch {
-      toast.error("Nhập điểm thất bại. Vui lòng thử lại.", { id: importToast });
+      const res = await gradebookService.importGradebook(selectedFile, filters);
+      if (res.success) {
+        toast.success("Nhập điểm thành công!", { id: importToast });
+        onImportComplete();
+        onOpenChange(false);
+        resetState();
+      } else {
+        toast.error(res.message || "Nhập điểm thất bại. Vui lòng thử lại.", {
+          id: importToast,
+        });
+      }
+    } catch (err) {
+      const error = err as { response?: { data?: { message?: string } } };
+      const errMsg =
+        error?.response?.data?.message ||
+        "Nhập điểm thất bại. Vui lòng kiểm tra lại cấu trúc file.";
+      toast.error(errMsg, { id: importToast });
     } finally {
       setIsUploading(false);
     }
@@ -146,7 +170,8 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
             Nhập điểm từ Excel
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground leading-normal">
-            Tải lên file Excel (.xlsx hoặc .xls) chứa điểm môn học để nhập nhanh vào hệ thống.
+            Tải lên file Excel (.xlsx hoặc .xls) chứa điểm môn học để nhập nhanh
+            vào hệ thống.
           </DialogDescription>
         </DialogHeader>
 
@@ -162,7 +187,7 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
               : selectedFile
                 ? "border-primary/50 bg-primary/3 scale-[1.01]"
                 : "border-border bg-secondary/35 hover:border-primary/40 hover:bg-secondary/60",
-            isUploading && "pointer-events-none opacity-60"
+            isUploading && "pointer-events-none opacity-60",
           )}
           onClick={() => !isUploading && fileInputRef.current?.click()}
         >
@@ -170,30 +195,60 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
             <div className="flex flex-col items-center justify-center gap-3 py-2">
               <Loader2 className="h-8 w-8 text-primary animate-spin" />
               <div className="space-y-1">
-                <p className="text-xs font-bold text-foreground">Đang xử lý dữ liệu điểm...</p>
-                <p className="text-[10px] text-muted-foreground">Hệ thống đang đọc dữ liệu từ file Excel</p>
+                <p className="text-xs font-bold text-foreground">
+                  Đang xử lý dữ liệu điểm...
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Hệ thống đang đọc dữ liệu từ file Excel
+                </p>
               </div>
             </div>
           ) : (
             <>
-              <div className={cn("rounded-full p-3 transition-colors", selectedFile ? "bg-primary/15" : "bg-muted")}>
-                <Upload className={cn("h-6 w-6 transition-colors", selectedFile ? "text-primary" : "text-muted-foreground")} />
+              <div
+                className={cn(
+                  "rounded-full p-3 transition-colors",
+                  selectedFile ? "bg-primary/15" : "bg-muted",
+                )}
+              >
+                <Upload
+                  className={cn(
+                    "h-6 w-6 transition-colors",
+                    selectedFile ? "text-primary" : "text-muted-foreground",
+                  )}
+                />
               </div>
               {selectedFile ? (
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-primary truncate max-w-[280px]">{selectedFile.name}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    Loại file: <span className="font-semibold text-foreground font-mono">{selectedFile.name.endsWith(".xlsx") ? "Microsoft Excel (.xlsx)" : "Microsoft Excel (.xls)"}</span>
+                  <p className="text-xs font-bold text-primary truncate max-w-[280px]">
+                    {selectedFile.name}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    Dung lượng: <span className="font-semibold text-foreground font-mono">{(selectedFile.size / 1024).toFixed(1)} KB</span>
+                    Loại file:{" "}
+                    <span className="font-semibold text-foreground font-mono">
+                      {selectedFile.name.endsWith(".xlsx")
+                        ? "Microsoft Excel (.xlsx)"
+                        : "Microsoft Excel (.xls)"}
+                    </span>
                   </p>
-                  <p className="text-[9px] text-primary/60 font-semibold underline mt-1.5">Nhấp hoặc kéo thả file khác để thay đổi</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Dung lượng:{" "}
+                    <span className="font-semibold text-foreground font-mono">
+                      {(selectedFile.size / 1024).toFixed(1)} KB
+                    </span>
+                  </p>
+                  <p className="text-[9px] text-primary/60 font-semibold underline mt-1.5">
+                    Nhấp hoặc kéo thả file khác để thay đổi
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-foreground">Kéo thả file Excel vào đây</p>
-                  <p className="text-[10px] text-muted-foreground">hoặc nhấn để duyệt file trên thiết bị</p>
+                  <p className="text-xs font-bold text-foreground">
+                    Kéo thả file Excel vào đây
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    hoặc nhấn để duyệt file trên thiết bị
+                  </p>
                 </div>
               )}
               <span className="text-[9px] text-muted-foreground bg-secondary/80 px-2.5 py-1 rounded-sm border border-border/50 font-mono">
@@ -208,12 +263,15 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
             className="hidden"
             onChange={handleFileSelect}
             disabled={isUploading}
+            aria-label="Chọn file Excel điểm"
           />
         </div>
 
         {sheets.length > 0 && (
           <div className="space-y-2 border-t border-border/60 pt-4 mt-2">
-            <p className="text-xs font-bold text-foreground">Các sheet trong file:</p>
+            <p className="text-xs font-bold text-foreground">
+              Các sheet trong file:
+            </p>
             <div className="space-y-1.5 max-h-32 overflow-y-auto">
               {sheets.map((sheet) => (
                 <div
@@ -222,9 +280,13 @@ export function ImportDialog({ open, onOpenChange, onImportComplete }: ImportDia
                 >
                   <div className="flex items-center gap-2">
                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-xs font-semibold text-foreground">{sheet.name}</span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {sheet.name}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-mono text-muted-foreground">{sheet.rowCount} dòng</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    {sheet.rowCount} dòng
+                  </span>
                 </div>
               ))}
             </div>

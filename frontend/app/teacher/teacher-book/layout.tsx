@@ -102,8 +102,8 @@ export default function TeacherBookLayout({
       icon: Users,
     },
     {
-      name: "Phê duyệt",
-      href: "/teacher/teacher-book/approvals",
+      name: "Theo dõi học sinh",
+      href: "/teacher/teacher-book/student-monitoring",
       icon: FileCheck2,
     },
   ];

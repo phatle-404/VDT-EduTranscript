@@ -34,7 +34,6 @@ import {
   GetStudentsResponseDto,
   CreateStudentDto,
   CreateStudentResponseDto,
-  ExportTemplateQueryDto,
   ImportStudentsResponseDto,
   StudentDetailResponseDto,
   UpdateStudentDto,
@@ -190,21 +189,12 @@ export class TeacherBookController {
   @ApiOperation({
     summary: 'Xuất file Excel mẫu để nhập liệu học sinh',
     description:
-      'Tải về file .xlsx có header và dòng mẫu. Mặc định bao gồm tất cả cột tuỳ chọn. ' +
-      'Dùng ?exclude=col1,col2 để loại bỏ cột khỏi template.',
-  })
-  @ApiQuery({
-    name: 'exclude',
-    required: false,
-    type: String,
-    example: 'national_id,ward,street',
-    description: 'Các cột tuỳ chọn cần loại bỏ, cách nhau bằng dấu phẩy',
+      'Tải về file .xlsx có header và dòng mẫu với đầy đủ tất cả các cột.',
   })
   @ApiResponse({ status: 200, description: 'File Excel mẫu' })
   @ApiResponse({ status: 403, description: 'Không có quyền' })
   async exportStudentTemplate(
     @CurrentUser() user: JwtPayload,
-    @Query() query: ExportTemplateQueryDto,
     @Res() res: Response,
   ): Promise<void> {
     this.logger.log(
@@ -212,7 +202,6 @@ export class TeacherBookController {
     );
     const buffer = await this.teacherBookService.exportStudentTemplate(
       user.sub,
-      query,
     );
     res.setHeader(
       'Content-Type',

@@ -1,6 +1,7 @@
 import { Gender } from "@/enums/gender";
 import { ClassStudentStatus } from "@/enums/class-student-statuses";
 import { Ethnicity } from "@/enums/ethnicity";
+import { Media } from "./media";
 
 export interface StudentInClass {
   class_student_id: number;
@@ -13,7 +14,7 @@ export interface StudentInClass {
   class_student_status: ClassStudentStatus;
   parent_name: string | null;
   parent_phone: string | null;
-  image_url: string | null;
+  avatar: Media | null;
   enrolled_date: string;
   end_date: string | null;
 }

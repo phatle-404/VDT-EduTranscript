@@ -189,7 +189,7 @@ export default function StudentDetailPage({ params }: PageProps) {
                 className="h-20 w-20 rounded-[6px] after:rounded-[6px] border-2 border-border/80 shrink-0 shadow-md"
               >
                 <AvatarImage
-                  src={student.image_url ?? undefined}
+                  src={student.avatar?.image_url ?? undefined}
                   className="rounded-[6px]"
                 />
                 <AvatarFallback className="rounded-[6px] text-lg font-bold bg-primary/10 text-primary">

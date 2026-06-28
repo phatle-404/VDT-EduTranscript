@@ -36,7 +36,8 @@ model Student {
   status            StudentStatus
   parent_name       String?
   parent_phone      String?
-  image_url         String?
+  avatar_id         Int?                 @unique
+  avatar            Media?               @relation("StudentAvatar", fields: [avatar_id], references: [id])
   date_of_birth     DateTime?
   created_at        DateTime             @default(now())
   updated_at        DateTime             @updatedAt
@@ -65,7 +66,8 @@ model Teacher {
   phone                String?
   national_id          String
   gender               Gender
-  image_url            String?
+  avatar_id            Int?                 @unique
+  avatar               Media?               @relation("TeacherAvatar", fields: [avatar_id], references: [id])
   date_of_birth        DateTime?
   created_at           DateTime             @default(now())
   updated_at           DateTime             @updatedAt
@@ -77,7 +79,7 @@ model Teacher {
   addresses            Address[]
   
   homeroom_assignments HomeroomAssignment[]
-  score_proofs         ScoreProof[]
+  uploaded_medias      Media[]              @relation("MediaUploader")
   subject_assignments  SubjectAssignment[]
   approved_gradebooks  SubjectGradebook[]   @relation("ApprovedByTeacher")
   user                 User                 @relation(fields: [user_id], references: [id])
@@ -266,7 +268,7 @@ model StudentGrade {
   created_at      DateTime         @default(now())
   updated_at      DateTime         @updatedAt
   frequent_scores FrequentScore[]
-  score_proofs    ScoreProof[]
+  score_proofs    Media[]          @relation("GradeProofs")
   gradebook       SubjectGradebook @relation(fields: [gradebook_id], references: [id])
   student         Student          @relation(fields: [student_id], references: [id])
 
@@ -282,25 +284,34 @@ model FrequentScore {
   created_at       DateTime     @default(now())
   updated_at       DateTime     @updatedAt
   student_grade    StudentGrade @relation(fields: [student_grade_id], references: [id])
-  score_proofs     ScoreProof[]
+  score_proofs     Media[]      @relation("FrequentScoreProofs")
 
+  @@unique([student_grade_id, score_index])
   @@map("FrequentScores")
 }
 
-model ScoreProof {
+model Media {
   id                     Int            @id @default(autoincrement())
-  student_grade_id       Int?
-  frequent_score_id      Int?
-  proof_type             ProofType
-  file_url               String
-  file_type              FileType
-  uploaded_by_teacher_id Int
+  image_url              String
+  media_type             MediaType
+  proof_type             ProofType?
+  score_index            Int?
+  uploaded_by_teacher_id Int?
   uploaded_at            DateTime       @default(now())
-  frequent_score         FrequentScore? @relation(fields: [frequent_score_id], references: [id], onDelete: Restrict)
-  student_grade          StudentGrade?  @relation(fields: [student_grade_id], references: [id], onDelete: Restrict)
-  uploaded_by_teacher    Teacher        @relation(fields: [uploaded_by_teacher_id], references: [id])
 
-  @@map("ScoreProofs")
+  // Relations
+  student_avatar         Student?       @relation("StudentAvatar")
+  teacher_avatar         Teacher?       @relation("TeacherAvatar")
+  
+  student_grade_id       Int?
+  student_grade          StudentGrade?  @relation("GradeProofs", fields: [student_grade_id], references: [id], onDelete: Cascade)
+
+  frequent_score_id      Int?
+  frequent_score         FrequentScore? @relation("FrequentScoreProofs", fields: [frequent_score_id], references: [id], onDelete: Cascade)
+
+  uploaded_by_teacher    Teacher?       @relation("MediaUploader", fields: [uploaded_by_teacher_id], references: [id])
+
+  @@map("Medias")
 }
 
 model StudentTermSummary {
@@ -409,6 +420,11 @@ enum ProofType {
 enum FileType {
   IMAGE
   PDF
+}
+
+enum MediaType {
+  AVATAR
+  SCORE_PROOF
 }
 
 enum AcademicRank {

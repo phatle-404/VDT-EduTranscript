@@ -21,18 +21,43 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
-import { SubjectAssignment, GradebookData, StudentGradeRow, GradebookFilters } from "@/types/gradebook";
+import {
+  SubjectAssignment,
+  GradebookData,
+  StudentGradeRow,
+  GradebookFilters,
+} from "@/types/gradebook";
 import { gradebookService } from "@/services/gradebook";
-import { MAX_VISIBLE_PAGES, PAGINATION_DELTA, Semester } from "@/enums/gradebook";
+import {
+  MAX_VISIBLE_PAGES,
+  PAGINATION_DELTA,
+  Semester,
+  EvaluationType,
+  GradebookStatus,
+} from "@/enums/gradebook";
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  DATE_LOCALE,
+  SUBMISSION_WINDOW_DAYS,
+  MS_PER_DAY,
+  DEFAULT_FREQUENT_SCORE_COUNT,
+  SCORE_MIN,
+  SCORE_MAX,
+} from "@/constants/gradebook";
 import { useAuth } from "@/contexts/AuthContext";
 import { Role } from "@/enums/role";
-import { FilterBar } from "@/components/gradebook/FilterBar";
-import { SubjectTabs } from "@/components/gradebook/SubjectTabs";
-import { GradeTable } from "@/components/gradebook/GradeTable";
-import { ActionButtons } from "@/components/gradebook/ActionButtons";
-import { UnsavedWarning } from "@/components/gradebook/UnsavedWarning";
-import { ExportDialog } from "@/components/gradebook/ExportDialog";
-import { ImportDialog } from "@/components/gradebook/ImportDialog";
+import {
+  FilterBar,
+  SubjectTabs,
+  GradeTable,
+  ActionButtons,
+  UnsavedWarning,
+  ExportDialog,
+  ImportDialog,
+  ProofModal,
+} from "@/components/gradebook";
+import { Media } from "@/types/media";
 
 export default function GradebookPage() {
   const router = useRouter();
@@ -40,8 +65,11 @@ export default function GradebookPage() {
   const isSubjectTeacher = user?.role === Role.TEACHER;
 
   const [assignments, setAssignments] = React.useState<SubjectAssignment[]>([]);
-  const [gradebookData, setGradebookData] = React.useState<GradebookData | null>(null);
-  const [originalData, setOriginalData] = React.useState<StudentGradeRow[] | null>(null);
+  const [gradebookData, setGradebookData] =
+    React.useState<GradebookData | null>(null);
+  const [originalData, setOriginalData] = React.useState<
+    StudentGradeRow[] | null
+  >(null);
 
   const realtimeSemester = React.useMemo(() => {
     const month = new Date().getMonth();
@@ -54,14 +82,22 @@ export default function GradebookPage() {
     const startYear = month >= 8 ? now.getFullYear() : now.getFullYear() - 1;
     const academicYear = `${startYear}-${startYear + 1}`;
     const semester = isSubjectTeacher ? realtimeSemester : "";
-    return { academic_year: academicYear, class_id: null, semester, subject_id: null };
+    return {
+      academic_year: academicYear,
+      class_id: null,
+      semester,
+      subject_id: null,
+    };
   }, [isSubjectTeacher, realtimeSemester]);
 
-  const [filters, setFilters] = React.useState<GradebookFilters>(getDefaultFilters);
+  const [filters, setFilters] =
+    React.useState<GradebookFilters>(getDefaultFilters);
 
-  const [selectedAssignmentId, setSelectedAssignmentId] = React.useState<number | null>(null);
+  const [selectedAssignmentId, setSelectedAssignmentId] = React.useState<
+    number | null
+  >(null);
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(20);
+  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
   const [refreshKey, setRefreshKey] = React.useState(0);
 
   const [isLoadingAssignments, setIsLoadingAssignments] = React.useState(true);
@@ -69,6 +105,66 @@ export default function GradebookPage() {
   const [isSaving, setIsSaving] = React.useState(false);
   const [exportOpen, setExportOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
+
+  // Proof Modal state
+  const [isProofModalOpen, setIsProofModalOpen] = React.useState(false);
+  const [selectedStudentForProof, setSelectedStudentForProof] =
+    React.useState<StudentGradeRow | null>(null);
+  const [initialProofType, setInitialProofType] = React.useState<
+    "MIDTERM" | "FINAL" | "FREQUENT"
+  >("MIDTERM");
+  const [scoreIndexForProof, setScoreIndexForProof] = React.useState<
+    number | undefined
+  >(undefined);
+
+  const handleManageProofs = React.useCallback(
+    (
+      student: StudentGradeRow,
+      initialType: "MIDTERM" | "FINAL" | "FREQUENT",
+      scoreIndex?: number,
+    ) => {
+      setSelectedStudentForProof(student);
+      setInitialProofType(initialType);
+      setScoreIndexForProof(scoreIndex);
+      setIsProofModalOpen(true);
+    },
+    [],
+  );
+
+  const handleProofsUpdated = React.useCallback(
+    (studentId: number, updatedProofs: Media[]) => {
+      if (!gradebookData) return;
+
+      const updatedStudents = gradebookData.students.map((s) => {
+        if (s.student_id === studentId) {
+          const updatedStudent = { ...s, score_proofs: updatedProofs };
+          if (
+            selectedStudentForProof &&
+            selectedStudentForProof.student_id === studentId
+          ) {
+            setSelectedStudentForProof(updatedStudent);
+          }
+          return updatedStudent;
+        }
+        return s;
+      });
+
+      setGradebookData({
+        ...gradebookData,
+        students: updatedStudents,
+      });
+
+      if (originalData) {
+        const updatedOriginal = originalData.map((s) =>
+          s.student_id === studentId
+            ? { ...s, score_proofs: updatedProofs }
+            : s,
+        );
+        setOriginalData(updatedOriginal);
+      }
+    },
+    [gradebookData, originalData, selectedStudentForProof],
+  );
 
   const isDirty = React.useMemo(() => {
     if (!originalData || !gradebookData) return false;
@@ -79,10 +175,71 @@ export default function GradebookPage() {
       if (orig.score_midterm !== curr.score_midterm) return true;
       if (orig.score_final !== curr.score_final) return true;
       if (orig.remark !== curr.remark) return true;
-      if (orig.frequent_scores.length !== curr.frequent_scores.length) return true;
+      if (orig.frequent_scores.length !== curr.frequent_scores.length)
+        return true;
       return orig.frequent_scores.some((s, j) => s !== curr.frequent_scores[j]);
     });
   }, [originalData, gradebookData]);
+
+  const canSubmitGrades = React.useMemo(() => {
+    if (!gradebookData) return false;
+    const { students, subject } = gradebookData;
+    const { frequent_score_count, evaluation_type } = subject;
+
+    for (const student of students) {
+      if (
+        student.frequent_scores.length < frequent_score_count ||
+        student.frequent_scores.some((s) => s === null) ||
+        student.score_midterm === null ||
+        student.score_final === null
+      ) {
+        return false;
+      }
+
+      // Ràng buộc minh chứng bài thi định kỳ (Thông tư 09/2021/TT-BGDĐT)
+      const hasMidtermProof = student.score_proofs?.some(
+        (p) => p.proof_type === "MIDTERM",
+      );
+      const hasFinalProof = student.score_proofs?.some(
+        (p) => p.proof_type === "FINAL",
+      );
+      if (!hasMidtermProof || !hasFinalProof) {
+        return false;
+      }
+
+      if (evaluation_type === EvaluationType.SCORE) {
+        for (const s of student.frequent_scores) {
+          if (s === null || s < SCORE_MIN || s > SCORE_MAX) return false;
+        }
+        if (
+          student.score_midterm < SCORE_MIN ||
+          student.score_midterm > SCORE_MAX ||
+          student.score_final < SCORE_MIN ||
+          student.score_final > SCORE_MAX
+        ) {
+          return false;
+        }
+      } else {
+        for (const s of student.frequent_scores) {
+          if (s !== null && s !== 0 && s !== 1) return false;
+        }
+        if (
+          student.score_midterm !== null &&
+          student.score_midterm !== 0 &&
+          student.score_midterm !== 1
+        )
+          return false;
+        if (
+          student.score_final !== null &&
+          student.score_final !== 0 &&
+          student.score_final !== 1
+        )
+          return false;
+      }
+    }
+
+    return true;
+  }, [gradebookData]);
 
   const totalStudents = gradebookData?.students.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalStudents / pageSize));
@@ -95,11 +252,16 @@ export default function GradebookPage() {
   );
 
   const pageRange = React.useMemo((): (number | "ellipsis")[] => {
-    if (totalPages <= MAX_VISIBLE_PAGES) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    if (totalPages <= MAX_VISIBLE_PAGES)
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
     const range: (number | "ellipsis")[] = [];
     range.push(1);
     if (safePage - PAGINATION_DELTA > 2) range.push("ellipsis");
-    for (let i = Math.max(2, safePage - PAGINATION_DELTA); i <= Math.min(totalPages - 1, safePage + PAGINATION_DELTA); i++) {
+    for (
+      let i = Math.max(2, safePage - PAGINATION_DELTA);
+      i <= Math.min(totalPages - 1, safePage + PAGINATION_DELTA);
+      i++
+    ) {
       range.push(i);
     }
     if (safePage + PAGINATION_DELTA < totalPages - 1) range.push("ellipsis");
@@ -120,7 +282,9 @@ export default function GradebookPage() {
               const updates: Partial<GradebookFilters> = {};
               if (!filters.class_id) updates.class_id = data[0].class.id;
               if (!filters.semester) {
-                const uniqueSemesters = [...new Set(data.map((a) => a.semester.name))];
+                const uniqueSemesters = [
+                  ...new Set(data.map((a) => a.semester.name)),
+                ];
                 updates.semester = uniqueSemesters[0] || "";
               }
               setFilters((prev) => ({ ...prev, ...updates }));
@@ -140,7 +304,9 @@ export default function GradebookPage() {
       }
     };
     loadAssignments();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [filters, selectedAssignmentId]);
 
   React.useEffect(() => {
@@ -154,10 +320,18 @@ export default function GradebookPage() {
       setGradebookData(null);
       setOriginalData(null);
       try {
-        const data = await gradebookService.getGradebookData(selectedAssignmentId);
+        const data =
+          await gradebookService.getGradebookData(selectedAssignmentId);
         if (!controller.signal.aborted) {
           setGradebookData(data);
-          setOriginalData(data ? data.students.map((s) => ({ ...s, frequent_scores: [...s.frequent_scores] })) : null);
+          setOriginalData(
+            data
+              ? data.students.map((s) => ({
+                  ...s,
+                  frequent_scores: [...s.frequent_scores],
+                }))
+              : null,
+          );
           setCurrentPage(1);
         }
       } catch {
@@ -174,31 +348,50 @@ export default function GradebookPage() {
     return () => controller.abort();
   }, [selectedAssignmentId, refreshKey]);
 
-  const handleFilterChange = React.useCallback((partial: Partial<GradebookFilters>) => {
-    setFilters((prev) => ({ ...prev, ...partial }));
-    setSelectedAssignmentId(null);
-  }, []);
+  const handleFilterChange = React.useCallback(
+    (partial: Partial<GradebookFilters>) => {
+      setFilters((prev) => ({ ...prev, ...partial }));
+      setSelectedAssignmentId(null);
+    },
+    [],
+  );
 
-  const handleSubjectSelect = React.useCallback((assignmentId: number) => {
-    if (isDirty) {
-      toast.warning("Bạn có thay đổi chưa lưu. Vui lòng lưu trước khi chuyển môn.");
-      return;
-    }
-    setSelectedAssignmentId(assignmentId);
-  }, [isDirty]);
+  const handleSubjectSelect = React.useCallback(
+    (assignmentId: number) => {
+      if (isDirty) {
+        toast.warning(
+          "Bạn có thay đổi chưa lưu. Vui lòng lưu trước khi chuyển môn.",
+        );
+        return;
+      }
+      setSelectedAssignmentId(assignmentId);
+    },
+    [isDirty],
+  );
 
-  const handleGradesChange = React.useCallback((updatedStudents: StudentGradeRow[]) => {
-    if (gradebookData) {
-      setGradebookData({ ...gradebookData, students: updatedStudents });
-    }
-  }, [gradebookData]);
+  const handleGradesChange = React.useCallback(
+    (updatedStudents: StudentGradeRow[]) => {
+      if (gradebookData) {
+        setGradebookData({ ...gradebookData, students: updatedStudents });
+      }
+    },
+    [gradebookData],
+  );
 
   const handleSave = React.useCallback(async () => {
     if (!gradebookData || !isDirty) return;
     setIsSaving(true);
     try {
-      await gradebookService.saveGradebook(gradebookData.assignment_id, gradebookData.students);
-      setOriginalData(gradebookData.students.map((s) => ({ ...s, frequent_scores: [...s.frequent_scores] })));
+      await gradebookService.saveGradebook(
+        gradebookData.assignment_id,
+        gradebookData.students,
+      );
+      setOriginalData(
+        gradebookData.students.map((s) => ({
+          ...s,
+          frequent_scores: [...s.frequent_scores],
+        })),
+      );
       toast.success("Lưu điểm thành công!");
     } catch {
       toast.error("Lưu điểm thất bại. Vui lòng thử lại.");
@@ -215,10 +408,100 @@ export default function GradebookPage() {
     setImportOpen(true);
   }, []);
 
-  const handleExportConfirm = React.useCallback(async (scope: "class" | "all") => {
-    // TODO: implement real Excel export when backend endpoint is ready
-    toast.success(`Đang xuất Excel (${scope === "class" ? "lớp hiện tại" : "tất cả lớp"})...`);
-  }, []);
+  const handleExportConfirm = React.useCallback(
+    async (scope: "class" | "all") => {
+      const downloadToastId = toast.loading("Đang chuẩn bị file Excel...");
+      try {
+        const blob = await gradebookService.exportGradebook(
+          {
+            ...filters,
+            subject_id: gradebookData?.subject.id ?? null,
+          },
+          scope,
+        );
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        const subjectName = gradebookData?.subject.name || "diem";
+        const className = gradebookData?.class_name || "all";
+        link.setAttribute(
+          "download",
+          `Bang_diem_${subjectName}_${scope === "class" ? className : "tat_ca_lop"}.xlsx`,
+        );
+        document.body.appendChild(link);
+        link.click();
+        link.parentNode?.removeChild(link);
+        window.URL.revokeObjectURL(url);
+        toast.success("Tải file Excel thành công!", { id: downloadToastId });
+      } catch (err) {
+        console.error("Export error:", err);
+        toast.error("Không thể xuất file Excel. Vui lòng thử lại sau.", {
+          id: downloadToastId,
+        });
+      }
+    },
+    [filters, gradebookData],
+  );
+
+  const handleSubmit = React.useCallback(async () => {
+    if (!gradebookData) return;
+
+    const performSubmit = async () => {
+      setIsSaving(true);
+      const submitToast = toast.loading("Đang gửi duyệt sổ điểm...");
+      try {
+        await gradebookService.submitGradebook(gradebookData.assignment_id);
+        toast.success("Nộp điểm thành công và đã khóa sổ điểm!", {
+          id: submitToast,
+        });
+        setRefreshKey((k) => k + 1);
+      } catch (err) {
+        const error = err as { response?: { data?: { message?: string } } };
+        const errMsg = error?.response?.data?.message || "Nộp điểm thất bại.";
+        toast.error(errMsg, { id: submitToast });
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
+    if (isDirty) {
+      const confirmSaveSubmit = window.confirm(
+        "Bạn có một số thay đổi chưa lưu. Hệ thống sẽ tự động Lưu điểm và thực hiện Nộp điểm ngay. Tiếp tục?",
+      );
+      if (!confirmSaveSubmit) return;
+
+      setIsSaving(true);
+      const saveToast = toast.loading("Đang tự động lưu điểm...");
+      try {
+        await gradebookService.saveGradebook(
+          gradebookData.assignment_id,
+          gradebookData.students,
+        );
+        toast.success("Lưu điểm tự động thành công!", { id: saveToast });
+        setOriginalData(
+          gradebookData.students.map((s) => ({
+            ...s,
+            frequent_scores: [...s.frequent_scores],
+          })),
+        );
+        await performSubmit();
+      } catch (err) {
+        const error = err as { response?: { data?: { message?: string } } };
+        const errMsg =
+          error?.response?.data?.message ||
+          "Tự động lưu điểm thất bại. Vui lòng lưu thủ công.";
+        toast.error(errMsg, { id: saveToast });
+        setIsSaving(false);
+      }
+    } else {
+      const confirmSubmit = window.confirm(
+        "Bạn có chắc chắn muốn nộp điểm? Sổ điểm sẽ bị khóa chỉnh sửa sau khi nộp.",
+      );
+      if (confirmSubmit) {
+        await performSubmit();
+      }
+    }
+  }, [gradebookData, isDirty]);
 
   const handleImportComplete = React.useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -239,7 +522,9 @@ export default function GradebookPage() {
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-black text-foreground tracking-tight">Sổ điểm bộ môn</h1>
+            <h1 className="text-lg font-black text-foreground tracking-tight">
+              Sổ điểm bộ môn
+            </h1>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>
           <p className="text-xs text-muted-foreground font-medium">
@@ -248,28 +533,82 @@ export default function GradebookPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-muted-foreground whitespace-nowrap">Năm học:</label>
-          <Select value={filters.academic_year} onValueChange={(v) => { if (v) handleFilterChange({ academic_year: v }); }} disabled={isLoadingAssignments}>
+          <label className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+            Năm học:
+          </label>
+          <Select
+            value={filters.academic_year}
+            onValueChange={(v) => {
+              if (v) handleFilterChange({ academic_year: v });
+            }}
+            disabled={isLoadingAssignments}
+          >
             <SelectTrigger className="w-[130px] rounded-sm h-8 text-xs font-semibold">
               <SelectValue placeholder="Niên khoá" />
             </SelectTrigger>
             <SelectContent>
-              {assignments.length > 0 ? (
-                [...new Set(assignments.map((a) => a.academic_year.name))].map((year) => (
-                  <SelectItem key={year} value={year} className="text-xs">{year}</SelectItem>
-                ))
-              ) : null}
+              {assignments.length > 0
+                ? [
+                    ...new Set(assignments.map((a) => a.academic_year.name)),
+                  ].map((year) => (
+                    <SelectItem key={year} value={year} className="text-xs">
+                      {year}
+                    </SelectItem>
+                  ))
+                : null}
             </SelectContent>
           </Select>
         </div>
       </div>
+
+      {gradebookData?.status === GradebookStatus.REJECTED && (
+        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 text-red-800 text-xs font-semibold rounded-sm animate-pulse">
+          <span>
+            ⚠️ Bảng điểm bị GVCN trả lại. Lý do từ chối:{" "}
+            {gradebookData.rejection_note || "Không có lý do chi tiết."}
+          </span>
+        </div>
+      )}
+
+      {gradebookData?.submission_deadline && (
+        <div
+          className={cn(
+            "p-2.5 text-xs font-semibold rounded-sm border flex items-center justify-between gap-4",
+            gradebookData.status === GradebookStatus.PENDING ||
+              gradebookData.status === GradebookStatus.APPROVED
+              ? "bg-neutral-50 border-neutral-200 text-neutral-600"
+              : gradebookData.days_remaining !== null &&
+                  gradebookData.days_remaining !== undefined &&
+                  gradebookData.days_remaining <= 0
+                ? "bg-red-50 border-red-200 text-red-800"
+                : gradebookData.can_submit
+                  ? "bg-amber-50 border-amber-200 text-amber-800"
+                  : "bg-neutral-50 border-neutral-200 text-neutral-500",
+          )}
+        >
+          <span>
+            {gradebookData.status === GradebookStatus.PENDING ||
+            gradebookData.status === GradebookStatus.APPROVED
+              ? `Sổ điểm đã được nộp/phê duyệt. Hạn chốt sổ: ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)}`
+              : gradebookData.days_remaining !== null &&
+                  gradebookData.days_remaining !== undefined &&
+                  gradebookData.days_remaining <= 0
+                ? `Đã quá hạn nộp điểm học kỳ (Hạn cuối: ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)}). Sổ điểm đã được tự động khóa chỉnh sửa.`
+                : gradebookData.can_submit
+                  ? `Sổ điểm đang mở nộp học kỳ. Vui lòng nộp trước ngày ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)} (Còn ${gradebookData.days_remaining} ngày).`
+                  : `Chưa đến thời hạn nộp điểm. Cửa sổ nộp điểm học kỳ sẽ mở trước ngày kết thúc học kỳ ${SUBMISSION_WINDOW_DAYS} ngày (Dự kiến mở từ: ${new Date(new Date(gradebookData.submission_deadline).getTime() - SUBMISSION_WINDOW_DAYS * MS_PER_DAY).toLocaleDateString(DATE_LOCALE)}).`}
+          </span>
+        </div>
+      )}
 
       <FilterBar
         assignments={assignments}
         filters={filters}
         onFilterChange={handleFilterChange}
         isLoading={isLoadingAssignments}
-        currentRealtimeSemester={isSubjectTeacher ? realtimeSemester : undefined}
+        currentRealtimeSemester={
+          isSubjectTeacher ? realtimeSemester : undefined
+        }
         rightSlot={
           <ActionButtons
             isLoading={isLoadingAssignments}
@@ -278,6 +617,10 @@ export default function GradebookPage() {
             onSave={handleSave}
             onExport={handleExport}
             onImport={handleImport}
+            onSubmit={handleSubmit}
+            canSubmit={gradebookData?.can_submit ?? false}
+            canSubmitGrades={canSubmitGrades}
+            status={gradebookData?.status}
           />
         }
       />
@@ -293,9 +636,23 @@ export default function GradebookPage() {
         <CardContent className="p-0">
           <GradeTable
             students={paginatedStudents}
-            frequentScoreCount={gradebookData?.subject.frequent_score_count ?? 3}
+            frequentScoreCount={
+              gradebookData?.subject.frequent_score_count ??
+              DEFAULT_FREQUENT_SCORE_COUNT
+            }
             onGradesChange={handleGradesChange}
             isLoading={isLoadingGradebook}
+            evaluationType={
+              gradebookData?.subject.evaluation_type ?? EvaluationType.SCORE
+            }
+            isLocked={
+              gradebookData?.status === GradebookStatus.PENDING ||
+              gradebookData?.status === GradebookStatus.APPROVED ||
+              (gradebookData?.days_remaining !== null &&
+                gradebookData?.days_remaining !== undefined &&
+                gradebookData.days_remaining <= 0)
+            }
+            onManageProofs={handleManageProofs}
           />
 
           {!isLoadingGradebook && gradebookData && (
@@ -307,21 +664,32 @@ export default function GradebookPage() {
                     {totalStudents === 0 ? 0 : startIdx + 1}
                   </span>
                   {" – "}
-                  <span className="font-semibold text-foreground font-mono">{endIdx}</span>
+                  <span className="font-semibold text-foreground font-mono">
+                    {endIdx}
+                  </span>
                   {" / "}
-                  <span className="font-semibold text-foreground font-mono">{totalStudents}</span>
+                  <span className="font-semibold text-foreground font-mono">
+                    {totalStudents}
+                  </span>
                   {" học sinh"}
                 </span>
                 <Select
                   value={String(pageSize)}
-                  onValueChange={(v) => { if (v) { setPageSize(Number(v)); setCurrentPage(1); } }}
+                  onValueChange={(v) => {
+                    if (v) {
+                      setPageSize(Number(v));
+                      setCurrentPage(1);
+                    }
+                  }}
                 >
                   <SelectTrigger className="w-16 rounded-sm border-border bg-background hover:bg-secondary h-7 text-xs font-semibold focus:ring-1 focus:ring-ring/50 transition-all cursor-pointer">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[5, 10, 20, 50].map((n) => (
-                      <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>
+                    {PAGE_SIZE_OPTIONS.map((n) => (
+                      <SelectItem key={n} value={String(n)} className="text-xs">
+                        {n}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -334,10 +702,13 @@ export default function GradebookPage() {
                     <PaginationPrevious
                       text="Trước"
                       href="#"
-                      onClick={(e) => { e.preventDefault(); if (safePage > 1) setCurrentPage(safePage - 1); }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (safePage > 1) setCurrentPage(safePage - 1);
+                      }}
                       className={cn(
                         "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
-                        safePage === 1 ? "pointer-events-none opacity-40" : ""
+                        safePage === 1 ? "pointer-events-none opacity-40" : "",
                       )}
                     />
                   </PaginationItem>
@@ -351,27 +722,35 @@ export default function GradebookPage() {
                         <PaginationLink
                           href="#"
                           isActive={page === safePage}
-                          onClick={(e) => { e.preventDefault(); setCurrentPage(page as number); }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setCurrentPage(page as number);
+                          }}
                           className={cn(
                             "rounded-sm w-8 h-8 text-xs font-bold font-mono border active:scale-[0.95] transition-all cursor-pointer",
                             page === safePage
                               ? "bg-primary text-primary-foreground border-primary font-bold"
-                              : "border-border bg-card hover:bg-secondary text-foreground"
+                              : "border-border bg-card hover:bg-secondary text-foreground",
                           )}
                         >
                           {page}
                         </PaginationLink>
                       </PaginationItem>
-                    )
+                    ),
                   )}
                   <PaginationItem>
                     <PaginationNext
                       text="Sau"
                       href="#"
-                      onClick={(e) => { e.preventDefault(); if (safePage < totalPages) setCurrentPage(safePage + 1); }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (safePage < totalPages) setCurrentPage(safePage + 1);
+                      }}
                       className={cn(
                         "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
-                        safePage === totalPages ? "pointer-events-none opacity-40" : ""
+                        safePage === totalPages
+                          ? "pointer-events-none opacity-40"
+                          : "",
                       )}
                     />
                   </PaginationItem>
@@ -395,6 +774,27 @@ export default function GradebookPage() {
         open={importOpen}
         onOpenChange={setImportOpen}
         onImportComplete={handleImportComplete}
+        filters={{
+          ...filters,
+          subject_id: gradebookData?.subject.id ?? null,
+        }}
+      />
+
+      <ProofModal
+        open={isProofModalOpen}
+        onOpenChange={setIsProofModalOpen}
+        student={selectedStudentForProof}
+        assignmentId={selectedAssignmentId ?? 0}
+        initialType={initialProofType}
+        scoreIndex={scoreIndexForProof}
+        isLocked={
+          gradebookData?.status === GradebookStatus.PENDING ||
+          gradebookData?.status === GradebookStatus.APPROVED ||
+          (gradebookData?.days_remaining !== null &&
+            gradebookData?.days_remaining !== undefined &&
+            gradebookData.days_remaining <= 0)
+        }
+        onProofsUpdated={handleProofsUpdated}
       />
     </div>
   );

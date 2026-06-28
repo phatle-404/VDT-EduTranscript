@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, Save, Download, Upload } from "lucide-react";
+import { Loader2, Save, Download, Upload, CheckSquare } from "lucide-react";
+import { GradebookStatus } from "@/enums/gradebook";
 
 interface ActionButtonsProps {
   isLoading?: boolean;
@@ -11,6 +12,10 @@ interface ActionButtonsProps {
   onSave: () => void;
   onExport: () => void;
   onImport: () => void;
+  onSubmit: () => void;
+  canSubmit: boolean;
+  canSubmitGrades: boolean;
+  status?: GradebookStatus;
 }
 
 export function ActionButtons({
@@ -20,6 +25,10 @@ export function ActionButtons({
   onSave,
   onExport,
   onImport,
+  onSubmit,
+  canSubmit,
+  canSubmitGrades,
+  status,
 }: ActionButtonsProps) {
   if (isLoading) {
     return (
@@ -27,16 +36,21 @@ export function ActionButtons({
         <Skeleton className="h-8 w-[72px] rounded-sm" />
         <Skeleton className="h-8 w-[68px] rounded-sm" />
         <Skeleton className="h-8 w-[68px] rounded-sm" />
+        <Skeleton className="h-8 w-[68px] rounded-sm" />
       </div>
     );
   }
+
+  const isLocked =
+    status === GradebookStatus.PENDING || status === GradebookStatus.APPROVED;
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <Button
         variant="outline"
         onClick={onImport}
-        className="rounded-sm text-xs font-bold border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer h-8"
+        disabled={isLocked}
+        className="rounded-sm text-xs font-bold border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer h-8 disabled:opacity-40 disabled:cursor-not-allowed"
       >
         <Upload className="h-3.5 w-3.5 mr-1" />
         Nhập Excel
@@ -51,7 +65,7 @@ export function ActionButtons({
       </Button>
       <Button
         onClick={onSave}
-        disabled={!isDirty || isSaving}
+        disabled={!isDirty || isSaving || isLocked}
         className="rounded-sm text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98] transition-all cursor-pointer h-8 disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {isSaving ? (
@@ -60,6 +74,14 @@ export function ActionButtons({
           <Save className="h-3.5 w-3.5 mr-1" />
         )}
         Lưu điểm
+      </Button>
+      <Button
+        onClick={onSubmit}
+        disabled={isSaving || isLocked || !canSubmit || !canSubmitGrades}
+        className="rounded-sm text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all cursor-pointer h-8 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <CheckSquare className="h-3.5 w-3.5 mr-1" />
+        Nộp điểm
       </Button>
     </div>
   );

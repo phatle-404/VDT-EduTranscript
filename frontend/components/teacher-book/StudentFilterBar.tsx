@@ -71,13 +71,19 @@ export function StudentFilterBar({
       </div>
 
       <div className="flex items-center gap-1.5">
-        <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">Dân tộc:</span>
+        <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">
+          Dân tộc:
+        </span>
         <Combobox
           value={ethnicityFilter}
           onValueChange={(val) => {
             const selectedVal = val || "ALL";
             onEthnicityChange(selectedVal);
-            onEthnicitySearchChange(selectedVal === "ALL" ? "Tất cả" : getEthnicityLabel(selectedVal as Ethnicity));
+            onEthnicitySearchChange(
+              selectedVal === "ALL"
+                ? "Tất cả"
+                : getEthnicityLabel(selectedVal as Ethnicity),
+            );
           }}
         >
           <ComboboxInput
@@ -89,9 +95,18 @@ export function StudentFilterBar({
           />
           <ComboboxContent className="w-40 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
             <ComboboxList>
-              <ComboboxItem value="ALL" className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">Tất cả</ComboboxItem>
+              <ComboboxItem
+                value="ALL"
+                className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm"
+              >
+                Tất cả
+              </ComboboxItem>
               {filteredEthnicities.map((eth) => (
-                <ComboboxItem key={eth.value} value={eth.value} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
+                <ComboboxItem
+                  key={eth.value}
+                  value={eth.value}
+                  className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm"
+                >
                   {eth.label}
                 </ComboboxItem>
               ))}
@@ -106,7 +121,9 @@ export function StudentFilterBar({
       </div>
 
       <div className="flex items-center gap-3 bg-secondary/10 px-3 py-1 rounded-sm border border-border/50 h-9">
-        <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">Giới tính:</span>
+        <span className="text-[10px] text-muted-foreground font-semibold whitespace-nowrap">
+          Giới tính:
+        </span>
         <RadioGroup
           value={genderFilter}
           onValueChange={onGenderChange}
@@ -114,15 +131,30 @@ export function StudentFilterBar({
         >
           <div className="flex items-center gap-1.5">
             <RadioGroupItem value="ALL" id="gender-all" />
-            <label htmlFor="gender-all" className="text-xs font-semibold cursor-pointer select-none">Tất cả</label>
+            <label
+              htmlFor="gender-all"
+              className="text-xs font-semibold cursor-pointer select-none"
+            >
+              Tất cả
+            </label>
           </div>
           <div className="flex items-center gap-1.5">
             <RadioGroupItem value="MALE" id="gender-male" />
-            <label htmlFor="gender-male" className="text-xs font-semibold cursor-pointer select-none">Nam</label>
+            <label
+              htmlFor="gender-male"
+              className="text-xs font-semibold cursor-pointer select-none"
+            >
+              Nam
+            </label>
           </div>
           <div className="flex items-center gap-1.5">
             <RadioGroupItem value="FEMALE" id="gender-female" />
-            <label htmlFor="gender-female" className="text-xs font-semibold cursor-pointer select-none">Nữ</label>
+            <label
+              htmlFor="gender-female"
+              className="text-xs font-semibold cursor-pointer select-none"
+            >
+              Nữ
+            </label>
           </div>
         </RadioGroup>
       </div>

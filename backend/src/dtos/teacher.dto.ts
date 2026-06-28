@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Gender } from '@prisma/client';
 import { AddressResponseDto } from './address.dto';
+import { MediaResponseDto } from './media.dto';
 
 export class TeacherResponseDto {
   @ApiProperty({ example: 1 })
@@ -21,11 +22,8 @@ export class TeacherResponseDto {
   @ApiProperty({ enum: Gender, example: Gender.FEMALE })
   gender!: Gender;
 
-  @ApiPropertyOptional({
-    example: 'https://example.com/teacher.jpg',
-    nullable: true,
-  })
-  image_url?: string | null;
+  @ApiPropertyOptional({ type: () => MediaResponseDto, nullable: true })
+  avatar?: MediaResponseDto | null;
 
   @ApiPropertyOptional({ type: () => AddressResponseDto, nullable: true })
   address?: AddressResponseDto | null;

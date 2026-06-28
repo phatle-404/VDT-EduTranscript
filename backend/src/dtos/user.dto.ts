@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { MediaResponseDto } from './media.dto';
 
 export class UserResponseDto {
   @ApiProperty({ example: 1 })
@@ -53,11 +54,8 @@ export class UserResponseDto {
   @ApiPropertyOptional({ example: 'MALE' })
   gender?: string;
 
-  @ApiPropertyOptional({
-    example: 'https://images.unsplash.com/photo...',
-    nullable: true,
-  })
-  image_url?: string | null;
+  @ApiPropertyOptional({ type: () => MediaResponseDto, nullable: true })
+  avatar?: MediaResponseDto | null;
 
   @ApiPropertyOptional({ example: '2008-01-01', nullable: true })
   date_of_birth?: Date | null;

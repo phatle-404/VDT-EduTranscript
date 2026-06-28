@@ -6,3 +6,4 @@ export * from './teacher-book.dto';
 export * from './gradebook.dto';
 export * from './curriculum.dto';
 export * from './teacher.dto';
+export * from './media.dto';

@@ -25,7 +25,6 @@ import {
   GetStudentsResponseDto,
   CreateStudentDto,
   CreateStudentResponseDto,
-  ExportTemplateQueryDto,
   ImportStudentsResponseDto,
   FailedRowDto,
   StudentDetailResponseDto,
@@ -43,7 +42,7 @@ import {
   buildExcelTemplate,
   ExistingStudentTemplateData,
   parseExcelBuffer,
-} from '../common/utils/excel.util';
+} from '../common/utils/teacherbook.excel.util';
 import { MAX_IMPORT_ROWS } from '../common/constants';
 
 @Injectable()
@@ -212,8 +211,10 @@ export class TeacherBookService {
       ethnicity: cs.student.ethnicity,
       class_student_status: cs.status,
       parent_name: cs.student.parent_name,
-      parent_phone: decrypt(cs.student.parent_phone),
-      image_url: cs.student.image_url,
+      parent_phone: cs.student.parent_phone
+        ? decrypt(cs.student.parent_phone)
+        : null,
+      avatar: cs.student.avatar,
       enrolled_date: cs.enrolled_date,
       end_date: cs.end_date,
     }));
@@ -472,10 +473,7 @@ export class TeacherBookService {
    * All optional columns are included by default.
    * Pass `exclude` query param (comma-separated column keys) to remove optional columns.
    */
-  async exportStudentTemplate(
-    userId: number,
-    query: ExportTemplateQueryDto,
-  ): Promise<Buffer> {
+  async exportStudentTemplate(userId: number): Promise<Buffer> {
     this.logger.log(`[AUDIT] exportStudentTemplate | user_id=${userId}`);
 
     const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
@@ -812,14 +810,14 @@ export class TeacherBookService {
       gender: student.gender,
       date_of_birth: student.date_of_birth,
       ethnicity: student.ethnicity,
-      national_id: student.national_id ? decrypt(student.national_id) : null,
-      phone: student.phone ? decrypt(student.phone) : null,
-      image_url: student.image_url,
+      avatar: student.avatar,
       class_student_status: classStudent.status,
       enrolled_date: classStudent.enrolled_date,
       end_date: classStudent.end_date,
       parent_name: student.parent_name,
       parent_phone: student.parent_phone ? decrypt(student.parent_phone) : null,
+      national_id: student.national_id ? decrypt(student.national_id) : null,
+      phone: student.phone ? decrypt(student.phone) : null,
       province_code: address?.province_code || null,
       ward_code: address?.ward_code || null,
       province: address?.province?.full_name || null,

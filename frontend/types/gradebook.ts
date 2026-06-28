@@ -31,6 +31,8 @@ export interface SubjectAssignment {
   academic_year: AcademicYearInfo;
 }
 
+import { Media } from "./media";
+
 export interface StudentGradeRow {
   student_id: number;
   student_code: string;
@@ -40,6 +42,7 @@ export interface StudentGradeRow {
   score_final: number | null;
   average_score: number | null;
   remark: string | null;
+  score_proofs: Media[];
 }
 
 export interface GradebookData {
@@ -49,6 +52,10 @@ export interface GradebookData {
   semester_name: string;
   academic_year_name: string;
   status: GradebookStatus;
+  rejection_note?: string | null;
+  can_submit?: boolean;
+  days_remaining?: number | null;
+  submission_deadline?: string | null;
   students: StudentGradeRow[];
 }
 

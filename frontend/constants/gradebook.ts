@@ -1,0 +1,13 @@
+export const MAX_FILE_SIZE = 5 * 1024 * 1024;
+export const ALLOWED_EXCEL_EXTENSIONS = ["xlsx", "xls"] as const;
+export const EXCEL_ACCEPT_ATTRIBUTE = ".xlsx,.xls";
+export const SCORE_REGEX = /^\d{0,2}(\.\d{0,1})?$/;
+export const SCORE_MIN = 0;
+export const SCORE_MAX = 10;
+export const DEFAULT_PAGE_SIZE = 20;
+export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const;
+export const DEFAULT_FREQUENT_SCORE_COUNT = 3;
+export const SUBMISSION_WINDOW_DAYS = 10;
+export const MS_PER_DAY = 1000 * 60 * 60 * 24;
+export const DATE_LOCALE = "vi-VN";
+export const TOAST_WARNING_DURATION = 3000;

@@ -16,7 +16,10 @@ export type LoginFormData = z.infer<typeof loginSchema>;
 
 // Schema quên mật khẩu / đổi mật khẩu
 export const forgotPasswordSchema = z.object({
-  email: z.string().min(1, "Email là bắt buộc").email("Email không đúng định dạng"),
+  email: z
+    .string()
+    .min(1, "Email là bắt buộc")
+    .email("Email không đúng định dạng"),
 });
 
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MediaResponseDto } from './media.dto';
 import {
   GradeLevel,
   SemesterName,
@@ -172,8 +173,8 @@ export class StudentInClassResponseDto {
   @ApiPropertyOptional({ example: '090***5678' })
   parent_phone?: string | null;
 
-  @ApiPropertyOptional()
-  image_url?: string | null;
+  @ApiPropertyOptional({ type: () => MediaResponseDto, nullable: true })
+  avatar?: MediaResponseDto | null;
 
   @ApiProperty()
   enrolled_date!: Date;
@@ -298,22 +299,6 @@ export class CreateStudentResponseDto {
 }
 
 // ---------------------------------------------------------------------------
-// Excel Export Template
-// ---------------------------------------------------------------------------
-
-export class ExportTemplateQueryDto {
-  @ApiPropertyOptional({
-    description:
-      'Danh sách cột tuỳ chọn cần loại bỏ khỏi template, cách nhau bằng dấu phẩy. ' +
-      'Mặc định: tất cả cột tuỳ chọn đều được chọn (date_of_birth, ethnicity, phone, national_id, province_code, ward_code, street)',
-    example: 'national_id,ward_code,street',
-  })
-  @IsOptional()
-  @IsString()
-  exclude?: string;
-}
-
-// ---------------------------------------------------------------------------
 // Excel Import Students
 // ---------------------------------------------------------------------------
 
@@ -371,8 +356,8 @@ export class StudentDetailResponseDto {
   @ApiPropertyOptional()
   phone?: string | null;
 
-  @ApiPropertyOptional()
-  image_url?: string | null;
+  @ApiPropertyOptional({ type: () => MediaResponseDto, nullable: true })
+  avatar?: MediaResponseDto | null;
 
   @ApiProperty({ enum: ClassStudentStatus })
   class_student_status!: ClassStudentStatus;

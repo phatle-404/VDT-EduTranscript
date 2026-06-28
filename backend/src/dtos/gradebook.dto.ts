@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MediaResponseDto } from './media.dto';
 import {
   SemesterName,
   GradeLevel,
   EvaluationType,
   GradebookStatus,
+  ProofType,
 } from '@prisma/client';
 import {
   IsInt,
@@ -13,6 +15,9 @@ import {
   IsNotEmpty,
   Min,
   Max,
+  IsArray,
+  IsNumber,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -20,7 +25,7 @@ import {
   SemesterResponseDto,
 } from './curriculum.dto';
 
-export class ClassResponseDto {
+class ClassResponseDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   id!: number;
@@ -51,7 +56,7 @@ export class MyClassesResponseDto {
   classes!: ClassResponseDto[];
 }
 
-export class SubjectInfoResponseDto {
+class SubjectInfoResponseDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   id!: number;
@@ -69,7 +74,7 @@ export class SubjectInfoResponseDto {
   frequent_score_count!: number;
 }
 
-export class SubjectAssignmentResponseDto {
+class SubjectAssignmentResponseDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   id!: number;
@@ -128,7 +133,7 @@ export class GetGradebookQueryDto {
   page_size?: number = 20;
 }
 
-export class StudentGradeRowResponseDto {
+class StudentGradeRowResponseDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   student_id!: number;
@@ -153,8 +158,10 @@ export class StudentGradeRowResponseDto {
   @ApiProperty({ example: 8.2, nullable: true })
   average_score!: number | null;
 
-  @ApiProperty({ example: 'Học sinh tích cực', nullable: true })
   remark!: string | null;
+
+  @ApiProperty({ type: [MediaResponseDto] })
+  score_proofs!: MediaResponseDto[];
 }
 
 export class GradebookDataResponseDto {
@@ -181,6 +188,24 @@ export class GradebookDataResponseDto {
   @IsEnum(GradebookStatus)
   status!: GradebookStatus;
 
+  @ApiPropertyOptional({ example: 'Sai điểm thi học kỳ' })
+  @IsOptional()
+  @IsString()
+  rejection_note?: string | null;
+
+  @ApiProperty({ example: true })
+  can_submit!: boolean;
+
+  @ApiPropertyOptional({ example: 5, nullable: true })
+  @IsOptional()
+  @IsInt()
+  days_remaining?: number | null;
+
+  @ApiPropertyOptional({ example: '2026-06-30T17:00:00Z', nullable: true })
+  @IsOptional()
+  @IsString()
+  submission_deadline?: string | null;
+
   @ApiProperty({ example: 1 })
   @IsInt()
   page_no!: number;
@@ -199,4 +224,166 @@ export class GradebookDataResponseDto {
 
   @ApiProperty({ type: [StudentGradeRowResponseDto] })
   students!: StudentGradeRowResponseDto[];
+}
+
+export class ExportGradebookQueryDto {
+  @ApiProperty({ example: '2025-2026' })
+  @IsString()
+  @IsNotEmpty()
+  academic_year!: string;
+
+  @ApiProperty({ enum: SemesterName, example: SemesterName.SEMESTER_1 })
+  @IsEnum(SemesterName)
+  @IsNotEmpty()
+  semester!: SemesterName;
+
+  @ApiProperty({ example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsNotEmpty()
+  subject_id!: number;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  class_id?: number;
+}
+
+export class ImportGradebookQueryDto {
+  @ApiProperty({ example: '2025-2026' })
+  @IsString()
+  @IsNotEmpty()
+  academic_year!: string;
+
+  @ApiProperty({ enum: SemesterName, example: SemesterName.SEMESTER_1 })
+  @IsEnum(SemesterName)
+  @IsNotEmpty()
+  semester!: SemesterName;
+
+  @ApiProperty({ example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsNotEmpty()
+  subject_id!: number;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  class_id?: number;
+}
+
+export class ImportedSheetResultDto {
+  @ApiProperty({ example: '10A1' })
+  @IsString()
+  class_name!: string;
+
+  @ApiProperty({ example: 40 })
+  @IsInt()
+  imported_rows!: number;
+
+  @ApiProperty({ example: 0 })
+  @IsInt()
+  failed_rows!: number;
+
+  @ApiProperty({ type: [String], example: [] })
+  @IsString({ each: true })
+  errors!: string[];
+}
+
+class ImportGradebookResponseDataDto {
+  @ApiProperty({ type: [ImportedSheetResultDto] })
+  processed_sheets!: ImportedSheetResultDto[];
+}
+
+export class ImportGradebookResponseDto {
+  @ApiProperty({ example: true })
+  success!: boolean;
+
+  @ApiProperty({ example: 'Nhập điểm thành công' })
+  @IsString()
+  message!: string;
+
+  @ApiProperty({ type: ImportGradebookResponseDataDto })
+  data!: ImportGradebookResponseDataDto;
+}
+
+class SaveGradeRowDto {
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @Min(1)
+  student_id!: number;
+
+  @ApiProperty({ type: [Number], example: [8.5, 7.0, null, null] })
+  @IsArray()
+  frequent_scores!: (number | null)[];
+
+  @ApiProperty({ example: 8.0, nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  score_midterm!: number | null;
+
+  @ApiProperty({ example: 8.5, nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  score_final!: number | null;
+
+  @ApiProperty({ example: 'Học tập tốt', nullable: true })
+  @IsOptional()
+  @IsString()
+  remark!: string | null;
+}
+
+export class SaveGradebookDto {
+  @ApiProperty({ type: [SaveGradeRowDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SaveGradeRowDto)
+  students!: SaveGradeRowDto[];
+}
+
+class PreviewSheetInfoDto {
+  @ApiProperty({ example: '10A1' })
+  @IsString()
+  name!: string;
+
+  @ApiProperty({ example: 20 })
+  @IsInt()
+  rowCount!: number;
+}
+
+class PreviewImportResponseDataDto {
+  @ApiProperty({ type: [PreviewSheetInfoDto] })
+  sheets!: PreviewSheetInfoDto[];
+}
+
+export class PreviewImportResponseDto {
+  @ApiProperty({ example: true })
+  success!: boolean;
+
+  @ApiProperty({ type: PreviewImportResponseDataDto })
+  data!: PreviewImportResponseDataDto;
+}
+
+export class UploadScoreProofDto {
+  @ApiProperty({ enum: ProofType, example: ProofType.MIDTERM })
+  @IsEnum(ProofType)
+  proof_type!: ProofType;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(9)
+  score_index?: number;
 }

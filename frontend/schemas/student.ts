@@ -21,7 +21,10 @@ export const studentSchema = z.object({
     .date({
       message: "Ngày sinh không hợp lệ",
     })
-    .refine((date) => date <= new Date(), "Ngày sinh không được lớn hơn ngày hiện tại"),
+    .refine(
+      (date) => date <= new Date(),
+      "Ngày sinh không được lớn hơn ngày hiện tại",
+    ),
   ethnicity: z
     .nativeEnum(Ethnicity, {
       message: "Dân tộc không hợp lệ",
@@ -32,18 +35,27 @@ export const studentSchema = z.object({
     .string()
     .optional()
     .or(z.literal(""))
-    .refine((val) => !val || phoneRegex.test(val), "SĐT cá nhân không đúng định dạng (10 chữ số)"),
+    .refine(
+      (val) => !val || phoneRegex.test(val),
+      "SĐT cá nhân không đúng định dạng (10 chữ số)",
+    ),
   national_id: z
     .string()
     .optional()
     .or(z.literal(""))
-    .refine((val) => !val || nationalIdRegex.test(val), "Số CCCD phải đúng 12 chữ số"),
+    .refine(
+      (val) => !val || nationalIdRegex.test(val),
+      "Số CCCD phải đúng 12 chữ số",
+    ),
   parent_name: z.string().optional().or(z.literal("")),
   parent_phone: z
     .string()
     .optional()
     .or(z.literal(""))
-    .refine((val) => !val || phoneRegex.test(val), "SĐT phụ huynh không đúng định dạng (10 chữ số)"),
+    .refine(
+      (val) => !val || phoneRegex.test(val),
+      "SĐT phụ huynh không đúng định dạng (10 chữ số)",
+    ),
   province_code: z.string().optional().or(z.literal("")),
   ward_code: z.string().optional().or(z.literal("")),
   street: z.string().optional().or(z.literal("")),

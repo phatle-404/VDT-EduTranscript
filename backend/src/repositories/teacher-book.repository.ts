@@ -7,6 +7,7 @@ import {
   ClassStudentStatus,
   Gender,
   Ethnicity,
+  Media,
 } from '@prisma/client';
 import { GetStudentsQueryDto } from '../dtos/teacher-book.dto';
 
@@ -48,7 +49,7 @@ export interface ClassStudentRow {
     ethnicity: Ethnicity | null;
     parent_name: string | null;
     parent_phone: string | null;
-    image_url: string | null;
+    avatar: Media | null;
     addresses: Array<{
       id: number;
       province_code: string;
@@ -195,7 +196,7 @@ export class TeacherBookRepository {
               ethnicity: true,
               parent_name: true,
               parent_phone: true,
-              image_url: true,
+              avatar: true,
               addresses: {
                 select: {
                   id: true,
@@ -321,6 +322,7 @@ export class TeacherBookRepository {
       include: {
         student: {
           include: {
+            avatar: true,
             addresses: {
               include: {
                 province: true,

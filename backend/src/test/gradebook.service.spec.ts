@@ -1,6 +1,5 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
-import { GradebookService } from '../services';
+import { GradebookService, MediaService } from '../services';
 import { GradebookRepository } from '../repositories';
 import { TeacherHelper } from '../common/helpers/teacher.helper';
 import {
@@ -9,6 +8,15 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { SemesterName, GradebookStatus, EvaluationType } from '@prisma/client';
+import {
+  buildGradebookExcelTemplate,
+  parseGradebookExcelBuffer,
+} from '../common/utils/gradebook-excel.util';
+
+jest.mock('../common/utils/gradebook-excel.util', () => ({
+  buildGradebookExcelTemplate: jest.fn(),
+  parseGradebookExcelBuffer: jest.fn(),
+}));
 
 describe('GradebookService', () => {
   let service: GradebookService;
@@ -22,10 +30,31 @@ describe('GradebookService', () => {
     findStudentGradeIdsByGradebookId: jest.fn(),
     createEmptyStudentGrades: jest.fn(),
     findStudentsWithGrades: jest.fn(),
+    findAssignmentsForExport: jest.fn(),
+    findStudentsWithGradesForExport: jest.fn(),
+    findGradebookByAssignmentId: jest.fn(),
+    updateGradebookStatus: jest.fn(),
+    findStudentsByIds: jest.fn(),
+    prisma: {
+      $transaction: jest.fn(),
+    },
+    resetFrequentScoreSequence: jest.fn(),
+    findActiveStudentIdsByClassIdTx: jest.fn(),
+    findStudentGradeMapByGradebookIdTx: jest.fn(),
+    createStudentGradesTx: jest.fn(),
+    updateStudentGradeTx: jest.fn(),
+    upsertFrequentScoreTx: jest.fn(),
+    deleteExcessFrequentScoresTx: jest.fn(),
   };
 
   const mockTeacherHelper = {
     resolveActiveTeacher: jest.fn(),
+  };
+
+  const mockMediaService = {
+    uploadFile: jest.fn(),
+    deleteFile: jest.fn(),
+    getPublicId: jest.fn(),
   };
 
   const mockTeacher = {
@@ -45,10 +74,17 @@ describe('GradebookService', () => {
           provide: TeacherHelper,
           useValue: mockTeacherHelper,
         },
+        {
+          provide: MediaService,
+          useValue: mockMediaService,
+        },
       ],
     }).compile();
 
     service = module.get<GradebookService>(GradebookService);
+    mockGradebookRepository.prisma.$transaction.mockImplementation(
+      (cb: (tx: unknown) => Promise<any>) => cb(mockGradebookRepository),
+    );
     jest.clearAllMocks();
   });
 
@@ -442,6 +478,319 @@ describe('GradebookService', () => {
       expect(
         mockGradebookRepository.findStudentsWithGrades,
       ).toHaveBeenCalledWith(1, 100, 4, 2, 10);
+    });
+  });
+
+  describe('exportGradebook', () => {
+    const mockQuery = {
+      academic_year: '2025-2026',
+      semester: SemesterName.SEMESTER_1,
+      subject_id: 1,
+    };
+
+    it('should throw NotFoundException when no assignments are found', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findAssignmentsForExport.mockResolvedValue([]);
+
+      await expect(service.exportGradebook(1, mockQuery)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should return a buffer when export is successful', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findAssignmentsForExport.mockResolvedValue([
+        {
+          id: 10,
+          class: { id: 1, name: '12A1' },
+          subject: {
+            name: 'Toán',
+            evaluation_type: EvaluationType.SCORE,
+            frequent_score_count: 4,
+          },
+        },
+      ]);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({ id: 100 });
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1,
+      ]);
+      mockGradebookRepository.findStudentGradeIdsByGradebookId.mockResolvedValue(
+        [1],
+      );
+      mockGradebookRepository.findStudentsWithGradesForExport.mockResolvedValue(
+        [
+          {
+            student_code: 'HS-001',
+            full_name: 'Trần Văn B',
+            frequent_scores: [8, 9, null, null],
+            score_midterm: 8,
+            score_final: 9,
+            average_score: 8.5,
+            remark: null,
+          },
+        ],
+      );
+      (buildGradebookExcelTemplate as jest.Mock).mockResolvedValue(
+        Buffer.from('mock-excel-buffer'),
+      );
+
+      const result = await service.exportGradebook(1, mockQuery);
+      expect(result).toEqual(Buffer.from('mock-excel-buffer'));
+      expect(buildGradebookExcelTemplate).toHaveBeenCalled();
+    });
+  });
+
+  describe('importGradebook', () => {
+    const mockQuery = {
+      academic_year: '2025-2026',
+      semester: SemesterName.SEMESTER_1,
+      subject_id: 1,
+    };
+
+    it('should throw NotFoundException when no assignments are found', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findAssignmentsForExport.mockResolvedValue([]);
+
+      await expect(
+        service.importGradebook(1, Buffer.from(''), mockQuery),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should fail if student gradebook status is not DRAFT or REJECTED', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findAssignmentsForExport.mockResolvedValue([
+        {
+          id: 10,
+          class: { id: 1, name: '12A1' },
+          subject: {
+            name: 'Toán',
+            evaluation_type: EvaluationType.SCORE,
+            frequent_score_count: 4,
+          },
+        },
+      ]);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.PENDING,
+      });
+
+      (parseGradebookExcelBuffer as jest.Mock).mockResolvedValue([
+        {
+          className: '12A1',
+          rows: [],
+        },
+      ]);
+
+      const result = await service.importGradebook(
+        1,
+        Buffer.from(''),
+        mockQuery,
+      );
+      expect(result.success).toBe(false);
+      expect(result.data.processed_sheets[0].errors[0]).toContain(
+        'đã gửi duyệt hoặc phê duyệt',
+      );
+    });
+
+    it('should successfully import grades', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue(mockTeacher);
+      mockGradebookRepository.findAssignmentsForExport.mockResolvedValue([
+        {
+          id: 10,
+          class: { id: 1, name: '12A1' },
+          subject: {
+            name: 'Toán',
+            evaluation_type: EvaluationType.SCORE,
+            frequent_score_count: 4,
+          },
+        },
+      ]);
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.DRAFT,
+      });
+
+      (parseGradebookExcelBuffer as jest.Mock).mockResolvedValue([
+        {
+          className: '12A1',
+          rows: [
+            {
+              rowIndex: 5,
+              studentCode: 'HS-001',
+              fullName: 'Trần Văn B',
+              data: {
+                frequent_scores: [8, 9, null, null],
+                score_midterm: 8,
+                score_final: 9,
+                remark: null,
+              },
+            },
+          ],
+        },
+      ]);
+
+      mockGradebookRepository.findActiveStudentIdsByClassId.mockResolvedValue([
+        1,
+      ]);
+      mockGradebookRepository.findStudentsByIds.mockResolvedValue([
+        { id: 1, student_code: 'HS-001' },
+      ]);
+      mockGradebookRepository.findActiveStudentIdsByClassIdTx.mockResolvedValue(
+        [1],
+      );
+      mockGradebookRepository.findStudentGradeMapByGradebookIdTx.mockResolvedValue(
+        new Map([[1, 1000]]),
+      );
+
+      const result = await service.importGradebook(
+        1,
+        Buffer.from(''),
+        mockQuery,
+      );
+      expect(result.success).toBe(true);
+      expect(result.message).toContain('Nhập điểm thành công');
+    });
+  });
+
+  describe('saveGradebookData', () => {
+    it('should save grades successfully', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 1,
+        class_id: 2,
+        subject: {
+          evaluation_type: EvaluationType.SCORE,
+          frequent_score_count: 3,
+        },
+        semester: { name: SemesterName.SEMESTER_1, end_date: null },
+      });
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.DRAFT,
+      });
+
+      mockGradebookRepository.findStudentGradeMapByGradebookIdTx.mockResolvedValue(
+        new Map([[5, 1000]]),
+      );
+
+      const mockBody = {
+        students: [
+          {
+            student_id: 5,
+            frequent_scores: [8, 9, 7],
+            score_midterm: 8,
+            score_final: 9,
+            remark: 'Tốt',
+          },
+        ],
+      };
+
+      const result = await service.saveGradebookData(1, 10, mockBody);
+      expect(result.success).toBe(true);
+      expect(result.message).toBe('Lưu điểm thành công');
+    });
+
+    it('should throw ForbiddenException if assignment not owned by teacher', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 2,
+      });
+
+      await expect(
+        service.saveGradebookData(1, 10, { students: [] }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should throw BadRequestException if gradebook is locked (PENDING/APPROVED)', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 1,
+        semester: {},
+      });
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.PENDING,
+      });
+
+      await expect(
+        service.saveGradebookData(1, 10, { students: [] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if deadline is passed', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      const pastDate = new Date();
+      pastDate.setDate(pastDate.getDate() - 1);
+
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 1,
+        semester: { end_date: pastDate },
+      });
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.DRAFT,
+      });
+
+      await expect(
+        service.saveGradebookData(1, 10, { students: [] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('submitGradebook', () => {
+    it('should submit successfully when within window', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      const futureDate = new Date();
+      futureDate.setDate(futureDate.getDate() + 5); // 5 days from now (within 10 days window)
+
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 1,
+        semester: { id: 1, end_date: futureDate },
+        class: { id: 1 },
+        subject: { id: 1, evaluation_type: 'SCORE', frequent_score_count: 3 },
+      });
+      mockGradebookRepository.findStudentsWithGradesForExport.mockResolvedValue(
+        [],
+      );
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.DRAFT,
+      });
+      mockGradebookRepository.updateGradebookStatus.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.PENDING,
+      });
+
+      const result = await service.submitGradebook(1, 10);
+      expect(result.success).toBe(true);
+      expect(result.message).toBe('Nộp điểm thành công');
+    });
+
+    it('should throw BadRequestException if not in submit window', async () => {
+      mockTeacherHelper.resolveActiveTeacher.mockResolvedValue({ id: 1 });
+      const farFutureDate = new Date();
+      farFutureDate.setDate(farFutureDate.getDate() + 15); // 15 days (outside 10 days window)
+
+      mockGradebookRepository.findAssignmentById.mockResolvedValue({
+        id: 10,
+        teacher_id: 1,
+        semester: { id: 1, end_date: farFutureDate },
+        class: { id: 1 },
+        subject: { id: 1, evaluation_type: 'SCORE', frequent_score_count: 3 },
+      });
+      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+        id: 100,
+        status: GradebookStatus.DRAFT,
+      });
+
+      await expect(service.submitGradebook(1, 10)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

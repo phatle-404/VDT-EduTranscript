@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method, @typescript-eslint/no-unsafe-argument */
 import { Test, TestingModule } from '@nestjs/testing';
 import { TeacherBookService } from '../services';
 import {
@@ -21,7 +20,7 @@ import {
   Prisma,
   Ethnicity,
 } from '@prisma/client';
-import { encrypt, decrypt, hashBlindIndex } from '../common/utils/crypto.util';
+import { encrypt, hashBlindIndex } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TeacherHelper } from '../common/helpers/teacher.helper';
 
@@ -414,7 +413,7 @@ describe('TeacherBookService', () => {
             ethnicity: Ethnicity.KINH,
             parent_name: 'Nguyen Binh',
             parent_phone: encrypt('0901234567'),
-            image_url: null,
+            avatar: null,
             addresses: [],
           },
         },
@@ -455,7 +454,7 @@ describe('TeacherBookService', () => {
             class_student_status: ClassStudentStatus.ACTIVE,
             parent_name: 'Nguyen Binh',
             parent_phone: '0901234567',
-            image_url: null,
+            avatar: null,
             date_of_birth: new Date('2010-01-01'),
             enrolled_date: mockStudents[0].enrolled_date,
             end_date: null,
@@ -520,7 +519,7 @@ describe('TeacherBookService', () => {
           phone: encrypt('0901234567'),
           parent_name: 'Nguyen Binh',
           parent_phone: encrypt('0987654321'),
-          image_url: null,
+          avatar: null,
           addresses: [
             {
               province_code: '01',
@@ -560,7 +559,7 @@ describe('TeacherBookService', () => {
         ethnicity: Ethnicity.KINH,
         national_id: '123456789012',
         phone: '0901234567',
-        image_url: null,
+        avatar: null,
         class_student_status: ClassStudentStatus.ACTIVE,
         enrolled_date: mockClassStudent.enrolled_date,
         end_date: null,
@@ -808,13 +807,17 @@ describe('TeacherBookService', () => {
         parent_phone: '0901234567',
       });
 
-      expect(mockTxStudentUpdate).toHaveBeenCalledWith({
-        where: { id: 101 },
-        data: expect.objectContaining({
-          parent_phone: expect.any(String),
-          parent_phone_hash: hashBlindIndex('0901234567'),
-        }),
-      });
+      expect(mockTxStudentUpdate).toHaveBeenCalledTimes(1);
+      const calls = mockTxStudentUpdate.mock.calls as unknown as unknown[][];
+      const callArgs = calls[0][0] as {
+        where: { id: number };
+        data: { parent_phone: string; parent_phone_hash: string };
+      };
+      expect(callArgs.where.id).toBe(101);
+      expect(typeof callArgs.data.parent_phone).toBe('string');
+      expect(callArgs.data.parent_phone_hash).toBe(
+        hashBlindIndex('0901234567'),
+      );
     });
   });
 });

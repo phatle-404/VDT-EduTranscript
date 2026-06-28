@@ -4,7 +4,7 @@ import {
   cellToDate,
   buildExcelTemplate,
   parseExcelBuffer,
-} from '../common/utils/excel.util';
+} from '../common/utils/teacherbook.excel.util';
 
 describe('excel.util unit tests', () => {
   describe('cellToText', () => {
@@ -99,16 +99,14 @@ describe('excel.util unit tests', () => {
         }),
       },
       ward: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              code: '00001',
-              name: 'Phường Dịch Vọng',
-              full_name: 'Phường Dịch Vọng',
-              province_code: '01',
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            code: '00001',
+            name: 'Phường Dịch Vọng',
+            full_name: 'Phường Dịch Vọng',
+            province_code: '01',
+          },
+        ]),
         findFirst: jest.fn().mockImplementation(async ({ where }) => {
           const normWard = (where.OR[0].name.equals || '').toLowerCase();
           if (normWard.includes('dịch vọng')) {

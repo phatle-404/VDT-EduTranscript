@@ -1,6 +1,7 @@
 import { Role } from "@/enums/role";
 import { Gender } from "@/enums/gender";
 import { StudentStatus } from "@/enums/student-status";
+import { Media } from "./media";
 
 export interface Province {
   code: string;
@@ -37,7 +38,7 @@ export interface Student {
   status: StudentStatus;
   parent_name?: string | null;
   parent_phone?: string | null;
-  image_url?: string | null;
+  avatar?: Media | null;
   created_at: string;
   updated_at: string;
   address_id?: number | null;
@@ -53,7 +54,7 @@ export interface Teacher {
   national_id: string;
   gender: Gender;
   date_of_birth?: string | null;
-  image_url?: string | null;
+  avatar?: Media | null;
   created_at: string;
   updated_at: string;
   address_id?: number | null;
@@ -82,7 +83,7 @@ export interface TeacherProfileResponse extends BaseUserResponse {
   national_id: string;
   gender: Gender;
   date_of_birth?: string | null;
-  image_url?: string | null;
+  avatar?: Media | null;
   address_id?: number | null;
   address?: Address | null;
 }
@@ -99,7 +100,7 @@ export interface StudentProfileResponse extends BaseUserResponse {
   status: StudentStatus;
   parent_name?: string | null;
   parent_phone?: string | null;
-  image_url?: string | null;
+  avatar?: Media | null;
   address_id?: number | null;
   address?: Address | null;
 }
