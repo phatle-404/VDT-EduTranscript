@@ -15,7 +15,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StudentGradeRow } from "@/types/gradebook";
 import { gradebookService } from "@/services/gradebook";
 import { SKELETON_ROW_COUNT, EvaluationType } from "@/enums/gradebook";
-import { FileSpreadsheet, Check, AlertCircle, UploadCloud, FileText } from "lucide-react";
+import { FileSpreadsheet, Check, AlertCircle, UploadCloud, FileText, Loader2, MessageSquare } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import {
   Tooltip,
   TooltipContent,
@@ -338,6 +350,41 @@ export function GradeTable({
     [students, onGradesChange],
   );
 
+  // Dispute State
+  const [selectedDisputeStudent, setSelectedDisputeStudent] = React.useState<StudentGradeRow | null>(null);
+  const [disputeReply, setDisputeReply] = React.useState("");
+  const [isRespondingDispute, setIsRespondingDispute] = React.useState(false);
+
+  const handleDisputeResponse = React.useCallback(async () => {
+    if (!selectedDisputeStudent || !selectedDisputeStudent.dispute_id) return;
+    
+    setIsRespondingDispute(true);
+    try {
+      await gradebookService.respondToDispute(
+        selectedDisputeStudent.dispute_id,
+        disputeReply
+      );
+      toast.success("Đã từ chối khiếu nại thành công!");
+      
+      const updated = students.map((s) => {
+        if (s.student_id !== selectedDisputeStudent.student_id) return s;
+        return {
+          ...s,
+          dispute_status: "REJECTED",
+          dispute_reply: disputeReply,
+        };
+      });
+      onGradesChange(updated);
+      setSelectedDisputeStudent(null);
+      setDisputeReply("");
+    } catch (err: unknown) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      toast.error(axiosError?.response?.data?.message || "Xử lý khiếu nại thất bại");
+    } finally {
+      setIsRespondingDispute(false);
+    }
+  }, [selectedDisputeStudent, disputeReply, students, onGradesChange]);
+
   return (
     <div className="overflow-x-auto">
       <Table className="border-collapse">
@@ -440,14 +487,38 @@ export function GradeTable({
                 <TableCell className="text-center font-mono text-muted-foreground py-1.5 border-r border-neutral-300">
                   {idx + 1}
                 </TableCell>
-                <TableCell className="py-1.5 border-r border-neutral-300">
-                  <div className="min-w-0">
-                    <p className="font-bold text-foreground truncate">
-                      {student.full_name}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                      {student.student_code}
-                    </p>
+                 <TableCell className="py-1.5 border-r border-neutral-300">
+                  <div className="min-w-0 flex items-center justify-between gap-1.5">
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground truncate">
+                        {student.full_name}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                        {student.student_code}
+                      </p>
+                    </div>
+                    {student.is_disputed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDisputeStudent(student);
+                          setDisputeReply(student.dispute_reply || "");
+                        }}
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold border shrink-0 transition-all select-none cursor-pointer ${
+                          student.dispute_status === "PENDING"
+                            ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 animate-pulse"
+                            : student.dispute_status === "RESOLVED"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                              : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                        }`}
+                      >
+                        {student.dispute_status === "PENDING"
+                          ? "Khiếu nại"
+                          : student.dispute_status === "RESOLVED"
+                            ? "Đã sửa"
+                            : "Từ chối"}
+                      </button>
+                    )}
                   </div>
                 </TableCell>
                 {student.frequent_scores.map((score, i) => (
@@ -593,6 +664,124 @@ export function GradeTable({
           )}
         </TableBody>
       </Table>
+
+      {/* ── Dispute Response Dialog ────────────────────────────── */}
+      <Dialog
+        open={!!selectedDisputeStudent}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedDisputeStudent(null);
+            setDisputeReply("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md bg-card border border-border rounded-xl shadow-2xl p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-1.5">
+              <MessageSquare className="h-5 w-5 text-amber-500" />
+              Chi tiết khiếu nại điểm số
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Thông tin khiếu nại của học sinh {selectedDisputeStudent?.full_name} ({selectedDisputeStudent?.student_code})
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 my-3 text-xs">
+            <div className="space-y-1 bg-muted/30 p-3 rounded-lg border border-border/50">
+              <span className="font-bold text-[10px] uppercase text-muted-foreground tracking-wide block">
+                Nội dung khiếu nại (Giáo viên chủ nhiệm):
+              </span>
+              <p className="text-foreground italic leading-relaxed">
+                &ldquo;{selectedDisputeStudent?.dispute_reason || "Không có lý do chi tiết."}&rdquo;
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t border-border/50 pt-3">
+              <Label className="font-bold text-[10px] uppercase text-foreground tracking-wide">
+                Trạng thái hiện tại:
+              </Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Badge
+                  className={
+                    selectedDisputeStudent?.dispute_status === "PENDING"
+                      ? "bg-amber-500/10 text-amber-600 border border-amber-500/20 hover:bg-amber-500/10"
+                      : selectedDisputeStudent?.dispute_status === "RESOLVED"
+                        ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 hover:bg-emerald-500/10"
+                        : "bg-rose-500/10 text-rose-600 border border-rose-500/20 hover:bg-rose-500/10"
+                  }
+                >
+                  {selectedDisputeStudent?.dispute_status === "PENDING"
+                    ? "Chờ giải quyết"
+                    : selectedDisputeStudent?.dispute_status === "RESOLVED"
+                      ? "Đã chấp nhận & Sửa điểm"
+                      : "Từ chối khiếu nại"}
+                </Badge>
+              </div>
+            </div>
+
+            {selectedDisputeStudent?.dispute_status === "PENDING" ? (
+              <div className="space-y-2 border-t border-border/50 pt-3">
+                <Label
+                  htmlFor="dispute-reply-textarea"
+                  className="font-bold text-[10px] uppercase text-foreground tracking-wide"
+                >
+                  Phản hồi từ bạn *
+                </Label>
+                <Textarea
+                  id="dispute-reply-textarea"
+                  value={disputeReply}
+                  onChange={(e) => setDisputeReply(e.target.value)}
+                  placeholder="Nhập lý do từ chối sửa điểm (bắt buộc)..."
+                  className="h-20 text-xs resize-none"
+                />
+                <p className="text-[10px] text-muted-foreground italic mt-1.5">
+                  * Mẹo: Nếu đồng ý sửa điểm, hãy cập nhật trực tiếp trên bảng điểm và nhấn Lưu.
+                </p>
+              </div>
+            ) : (
+              selectedDisputeStudent?.dispute_reply && (
+                <div className="space-y-1 bg-muted/40 p-3 rounded-lg border border-border/50">
+                  <span className="font-bold text-[10px] uppercase text-muted-foreground tracking-wide block">
+                    Phản hồi của bộ môn:
+                  </span>
+                  <p className="text-foreground">
+                    {selectedDisputeStudent.dispute_reply}
+                  </p>
+                </div>
+              )
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 pt-2 border-t border-border/50">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelectedDisputeStudent(null);
+                setDisputeReply("");
+              }}
+              className="text-xs"
+            >
+              Đóng
+            </Button>
+            {selectedDisputeStudent?.dispute_status === "PENDING" && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDisputeResponse}
+                disabled={isRespondingDispute || !disputeReply.trim()}
+                className="text-xs font-semibold"
+              >
+                {isRespondingDispute ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  "Từ chối & Gửi phản hồi"
+                )}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

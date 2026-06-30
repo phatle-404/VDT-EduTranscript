@@ -141,7 +141,7 @@ export const gradebookService = {
         remark: s.remark,
       })),
     };
-    const response = await axiosInstance.post<{ success: boolean }>(
+    const response = await axiosInstance.patch<{ success: boolean }>(
       API_ROUTES.GRADEBOOK.BY_ASSIGNMENT(assignmentId),
       payload,
     );
@@ -149,7 +149,7 @@ export const gradebookService = {
   },
 
   async submitGradebook(assignmentId: number): Promise<{ success: boolean }> {
-    const response = await axiosInstance.post<{ success: boolean }>(
+    const response = await axiosInstance.patch<{ success: boolean }>(
       API_ROUTES.GRADEBOOK.SUBMIT(assignmentId),
     );
     return response.data;
@@ -205,7 +205,7 @@ export const gradebookService = {
   async exportGradebook(
     filters: GradebookFilters,
     scope: "class" | "all",
-  ): Promise<Blob> {
+  ): Promise<{ blob: Blob; filename: string }> {
     const params: Record<string, string> = {
       academic_year: filters.academic_year,
       semester: filters.semester,
@@ -218,7 +218,17 @@ export const gradebookService = {
       params,
       responseType: "blob",
     });
-    return response.data;
+    
+    const contentDisposition = response.headers["content-disposition"];
+    let filename = "export.xlsx";
+    if (contentDisposition) {
+      const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+      if (filenameMatch) {
+        filename = filenameMatch[1];
+      }
+    }
+    
+    return { blob: response.data, filename };
   },
 
   async uploadScoreProofs(
@@ -257,6 +267,17 @@ export const gradebookService = {
       success: boolean;
       message: string;
     }>(API_ROUTES.GRADEBOOK.DELETE_PROOF(assignmentId, studentId, mediaId));
+    return response.data;
+  },
+
+  async respondToDispute(
+    disputeId: number,
+    reply: string
+  ): Promise<{ success: boolean }> {
+    const response = await axiosInstance.post<{ success: boolean }>(
+      `/teacher-book/monitoring/dispute/${disputeId}/respond`,
+      { reply }
+    );
     return response.data;
   },
 

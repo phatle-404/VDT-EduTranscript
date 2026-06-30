@@ -145,14 +145,11 @@ export default function ManageStudentPage() {
   const handleDownloadTemplate = async () => {
     const downloadToastId = toast.loading("Đang chuẩn bị file Excel mẫu...");
     try {
-      const blob = await homeroomClassService.exportTemplate();
+      const { blob, filename } = await homeroomClassService.exportTemplate();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute(
-        "download",
-        `Mau_import_hoc_sinh_${apiData?.class_name || "template"}.xlsx`,
-      );
+      link.setAttribute("download", filename);
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);

@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
   Res,
@@ -74,8 +75,7 @@ export class AuthController {
   }
 
   @Roles('ANY')
-  @Post('me')
-  @HttpCode(HttpStatus.OK)
+  @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Lấy thông tin user hiện tại' })
   @ApiResponse({ status: 200, description: 'Thông tin user' })

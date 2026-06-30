@@ -19,7 +19,7 @@ export const authService = {
   },
 
   getMe: async (): Promise<{ user: { sub: number; role: string } }> => {
-    const response = await axiosInstance.post<{
+    const response = await axiosInstance.get<{
       user: { sub: number; role: string };
     }>(API_ROUTES.AUTH.ME);
     return response.data;

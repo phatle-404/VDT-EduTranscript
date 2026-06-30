@@ -12,6 +12,12 @@ export const API_ROUTES = {
     STUDENTS: "/teacher-book/students",
     EXPORT_TEMPLATE: "/teacher-book/students/export-template",
     IMPORT: "/teacher-book/students/import",
+    MONITORING: "/teacher-book/monitoring",
+    MONITORING_SUBJECTS: (classId: number | string) => `/teacher-book/monitoring/subjects/${classId}`,
+    MONITORING_EXCEL: "/teacher-book/monitoring/excel",
+    MONITORING_DETAIL: (studentId: number | string, term: string) => `/teacher-book/monitoring/student/${studentId}/term/${term}`,
+    MONITORING_DISPUTE: "/teacher-book/monitoring/dispute",
+    MONITORING_VERIFY: "/teacher-book/monitoring/verify",
   },
   GRADEBOOK: {
     MY_CLASSES: "/gradebook/my-classes",
@@ -27,7 +33,18 @@ export const API_ROUTES = {
   ADDRESS: {
     PROVINCES: "/addresses/provinces",
     WARDS: (provinceCode: string | number) => `/addresses/provinces/${provinceCode}/wards`,
-  }
+  },
+  ADMIN: {
+    USERS: "/admin/users",
+    STUDENTS_UNASSIGNED: "/admin/students/unassigned",
+    TEACHERS_UNASSIGNED: "/admin/teachers/unassigned",
+    CLASSES: "/admin/classes",
+    SUBJECTS: "/admin/subjects",
+    ACADEMIC_YEARS: "/admin/academic-years",
+    CLASS_SUBJECTS: "/admin/class-subjects",
+    TEACHERS_BY_SUBJECT: "/admin/teachers/by-subject",
+    SUBJECT_ASSIGNMENTS: "/admin/subject-assignments",
+  },
 } as const;
 
 export const APP_ROUTES = {

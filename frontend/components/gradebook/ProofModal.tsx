@@ -334,9 +334,8 @@ export function ProofModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={`h-[80vh] md:h-[85vh] p-0 flex flex-col overflow-hidden bg-background rounded-lg border shadow-lg border-border transition-all duration-300 ease-in-out w-[95vw] ${
-          previewFile ? "sm:max-w-7xl" : "sm:max-w-5xl"
-        }`}
+        className={`h-[80vh] md:h-[85vh] p-0 flex flex-col overflow-hidden bg-background rounded-lg border shadow-lg border-border transition-all duration-300 ease-in-out w-[95vw] ${previewFile ? "sm:max-w-7xl" : "sm:max-w-5xl"
+          }`}
       >
         {/* Header */}
         <DialogHeader className="p-5 border-b border-border shrink-0 bg-muted/20">
@@ -358,13 +357,12 @@ export function ProofModal({
             </div>
           </div>
         </DialogHeader>
- 
+
         {/* Main Workspace */}
         <div className="flex-1 flex overflow-hidden min-h-0">
           {/* Column 1: Upload & Staging */}
-          <div className={`${isSidebarCollapsed ? "hidden" : "flex"} flex-col min-h-0 border-r border-border transition-all duration-300 ease-in-out ${
-            previewFile ? "w-full md:w-[300px] shrink-0" : "w-full md:w-1/2"
-          } ${activeProofs.length > 0 ? "order-2" : "order-1"}`}>
+          <div className={`${isSidebarCollapsed ? "hidden" : "flex"} flex-col min-h-0 border-r border-border transition-all duration-300 ease-in-out ${previewFile ? "w-full md:w-[300px] shrink-0" : "w-full md:w-1/2"
+            } ${activeProofs.length > 0 ? "order-2" : "order-1"}`}>
             {/* Section 1: Upload Zone */}
             {!isLocked && (
               <div className="px-5 pt-4 shrink-0">
@@ -480,10 +478,9 @@ export function ProofModal({
           </div>
 
           {/* Column 2: Uploaded Grid */}
-          <div className={`${isSidebarCollapsed ? "hidden" : "flex"} flex-col min-h-0 transition-all duration-300 ease-in-out ${
-            previewFile ? "w-full md:w-[340px] shrink-0 border-r border-border" : "w-full md:w-1/2"
-          } ${activeProofs.length > 0 ? "order-1" : "order-2"}`}>
-            <div className="flex-1 flex flex-col min-h-0 px-5 pt-3 pb-4"> 
+          <div className={`${isSidebarCollapsed ? "hidden" : "flex"} flex-col min-h-0 transition-all duration-300 ease-in-out ${previewFile ? "w-full md:w-[340px] shrink-0 border-r border-border" : "w-full md:w-1/2"
+            } ${activeProofs.length > 0 ? "order-1" : "order-2"}`}>
+            <div className="flex-1 flex flex-col min-h-0 px-5 pt-3 pb-4">
               <span className="text-[10px] uppercase font-bold text-muted-foreground mb-2 shrink-0 whitespace-nowrap">
                 Minh chứng đã lưu trữ ({activeProofs.length} / 5)
               </span>
@@ -503,11 +500,10 @@ export function ProofModal({
                     return (
                       <div
                         key={proof.id}
-                        className={`group flex items-center gap-3 rounded-lg border p-2 transition-all duration-200 ${
-                          isSelected
+                        className={`group flex items-center gap-3 rounded-lg border p-2 transition-all duration-200 ${isSelected
                             ? "border-primary bg-primary/5 shadow-sm"
                             : "border-border hover:border-muted-foreground/30 bg-card"
-                        }`}
+                          }`}
                       >
                         {/* Thumbnail */}
                         <div className="h-12 w-12 rounded-md overflow-hidden border border-border/50 bg-muted flex items-center justify-center shrink-0">
@@ -647,11 +643,10 @@ export function ProofModal({
                           size="sm"
                           variant="ghost"
                           onClick={() => setIsInverted((prev) => !prev)}
-                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${
-                            isInverted
+                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${isInverted
                               ? "bg-primary/20 text-primary hover:bg-primary/30"
                               : "text-neutral-400 hover:text-white hover:bg-neutral-800"
-                          }`}
+                            }`}
                           title="Đảo ngược màu sắc (Dễ đọc nét chữ mờ)"
                         >
                           Đảo màu
@@ -660,11 +655,10 @@ export function ProofModal({
                           size="sm"
                           variant="ghost"
                           onClick={() => setContrast((prev) => (prev === 100 ? 175 : 100))}
-                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${
-                            contrast > 100
+                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${contrast > 100
                               ? "bg-primary/20 text-primary hover:bg-primary/30"
                               : "text-neutral-400 hover:text-white hover:bg-neutral-800"
-                          }`}
+                            }`}
                           title="Tăng cường tương phản chữ viết"
                         >
                           Tương phản cao
@@ -673,11 +667,10 @@ export function ProofModal({
                           size="sm"
                           variant="ghost"
                           onClick={() => setBrightness((prev) => (prev === 100 ? 140 : 100))}
-                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${
-                            brightness > 100
+                          className={`h-7 px-2 text-[10px] font-semibold transition-colors rounded ${brightness > 100
                               ? "bg-primary/20 text-primary hover:bg-primary/30"
                               : "text-neutral-400 hover:text-white hover:bg-neutral-800"
-                          }`}
+                            }`}
                           title="Tăng cường độ sáng tài liệu"
                         >
                           Tăng sáng
@@ -772,9 +765,8 @@ export function ProofModal({
                           transition: isDragging ? "none" : "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           cursor: zoomScale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
                           touchAction: "none",
-                          filter: `contrast(${contrast}%) brightness(${brightness}%) ${
-                            isInverted ? "invert(1) hue-rotate(180deg)" : ""
-                          }`,
+                          filter: `contrast(${contrast}%) brightness(${brightness}%) ${isInverted ? "invert(1) hue-rotate(180deg)" : ""
+                            }`,
                         }}
                         className="max-h-[65vh] max-w-full object-contain rounded shadow-2xl bg-white/5 border border-white/10 select-none pointer-events-auto transition-transform"
                       />

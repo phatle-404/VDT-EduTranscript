@@ -412,7 +412,7 @@ export default function GradebookPage() {
     async (scope: "class" | "all") => {
       const downloadToastId = toast.loading("Đang chuẩn bị file Excel...");
       try {
-        const blob = await gradebookService.exportGradebook(
+        const { blob, filename } = await gradebookService.exportGradebook(
           {
             ...filters,
             subject_id: gradebookData?.subject.id ?? null,
@@ -422,12 +422,7 @@ export default function GradebookPage() {
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        const subjectName = gradebookData?.subject.name || "diem";
-        const className = gradebookData?.class_name || "all";
-        link.setAttribute(
-          "download",
-          `Bang_diem_${subjectName}_${scope === "class" ? className : "tat_ca_lop"}.xlsx`,
-        );
+        link.setAttribute("download", filename);
         document.body.appendChild(link);
         link.click();
         link.parentNode?.removeChild(link);

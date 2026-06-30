@@ -43,6 +43,12 @@ export interface StudentGradeRow {
   average_score: number | null;
   remark: string | null;
   score_proofs: Media[];
+  is_disputed?: boolean;
+  dispute_status?: string | null;
+  dispute_reason?: string | null;
+  dispute_reply?: string | null;
+  student_grade_id?: number;
+  dispute_id?: number | null;
 }
 
 export interface GradebookData {
