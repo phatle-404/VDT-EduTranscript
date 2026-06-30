@@ -10,14 +10,14 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
 import {
-  TeacherBookRepository,
+  StudentListRepository,
   ClassStudentRow,
-  AddressRepository,
-  UserRepository,
-} from '../repositories';
-import { TeacherHelper } from '../common/helpers/teacher.helper';
+} from '../repositories/student-list.repository';
+import { TeacherContextService } from '../services/teacher-context.service';
+import { AddressRepository } from '../repositories/address.repository';
+import { UserRepository } from '../repositories/user.repository';
+import { TeacherBookSharedRepository } from '../repositories/teacher-book-shared.repository';
 import {
   HomeroomClassResponseDto,
   GetStudentsQueryDto,
@@ -42,39 +42,40 @@ import {
   buildExcelTemplate,
   ExistingStudentTemplateData,
   parseExcelBuffer,
-} from '../common/utils/teacherbook.excel.util';
+} from '../common/utils/excel/teacherbook.excel.util';
+import {
+  ExcelExportResult,
+  studentListFilename,
+} from '../common/utils/excel/excel-filename.util';
 import { MAX_IMPORT_ROWS } from '../common/constants';
 
 @Injectable()
-export class TeacherBookService {
-  private readonly logger = new Logger(TeacherBookService.name);
-  // DEV-only in-memory idempotency cache. Not suitable for multi-instance deployments.
+export class StudentListService {
+  private readonly logger = new Logger(StudentListService.name);
   private readonly idempotencyCache = new Map<
     string,
     CreateStudentResponseDto
   >();
-  // DEV-only in-memory dedup cache for import files. Not suitable for multi-instance deployments.
   private readonly importFileHashCache = new Set<string>();
 
   constructor(
-    private readonly teacherBookRepository: TeacherBookRepository,
+    private readonly studentListRepository: StudentListRepository,
+    private readonly sharedRepository: TeacherBookSharedRepository,
     private readonly userRepository: UserRepository,
     private readonly addressRepository: AddressRepository,
-    private readonly prisma: PrismaService,
-    private readonly teacherHelper: TeacherHelper,
+    private readonly teacherContextService: TeacherContextService,
   ) {}
 
   async getHomeroomClass(userId: number): Promise<HomeroomClassResponseDto> {
     this.logger.log(`[AUDIT] getHomeroomClass | user_id=${userId}`);
 
-    // 1. Resolve teacher profile from userId
-    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
-
-    // 2. Fetch active assignments
-    const assignments =
-      await this.teacherBookRepository.findActiveHomeroomAssignments(
-        teacher.id,
+    const teacher =
+      await this.teacherContextService.teacherHelper.resolveActiveTeacher(
+        userId,
       );
+
+    const assignments =
+      await this.sharedRepository.findActiveHomeroomAssignments(teacher.id);
 
     if (assignments.length === 0) {
       this.logger.warn(
@@ -113,10 +114,6 @@ export class TeacherBookService {
     };
   }
 
-  /**
-   * Fetch paginated list of students in the active homeroom class of the logged-in teacher.
-   * Performs validation on teacher profile, active homeroom status, and paginated boundaries.
-   */
   async getStudents(
     userId: number,
     query: GetStudentsQueryDto,
@@ -127,14 +124,13 @@ export class TeacherBookService {
       `[AUDIT] getStudents | user_id=${userId} | query=${JSON.stringify(query)}`,
     );
 
-    // 1. Resolve teacher profile from userId
-    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
-
-    // 2. Fetch active assignments
-    const assignments =
-      await this.teacherBookRepository.findActiveHomeroomAssignments(
-        teacher.id,
+    const teacher =
+      await this.teacherContextService.teacherHelper.resolveActiveTeacher(
+        userId,
       );
+
+    const assignments =
+      await this.sharedRepository.findActiveHomeroomAssignments(teacher.id);
 
     if (assignments.length === 0) {
       this.logger.warn(
@@ -158,7 +154,6 @@ export class TeacherBookService {
       `[AUDIT] Resolved class | teacher_id=${teacher.id} | class_id=${classId}`,
     );
 
-    // 3. Query students
     let students: ClassStudentRow[];
     let total: number;
     let count_active: number;
@@ -167,7 +162,7 @@ export class TeacherBookService {
 
     try {
       ({ students, total, count_active, count_transferred, count_withdrawn } =
-        await this.teacherBookRepository.findStudentsByClassId(classId, query));
+        await this.studentListRepository.findStudentsByClassId(classId, query));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const stack = err instanceof Error ? err.stack : undefined;
@@ -186,7 +181,6 @@ export class TeacherBookService {
       );
     }
 
-    // 4. Pagination meta
     const pageSize = query.page_size ?? 10;
     const pageNo = query.page_no ?? 1;
     const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
@@ -200,7 +194,6 @@ export class TeacherBookService {
       );
     }
 
-    // 5. Map to response
     const result: StudentInClassResponseDto[] = students.map((cs) => ({
       class_student_id: cs.id,
       student_id: cs.student.id,
@@ -268,36 +261,6 @@ export class TeacherBookService {
     );
   }
 
-  private async _resolveTeacherContext(userId: number) {
-    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
-
-    const assignments =
-      await this.teacherBookRepository.findActiveHomeroomAssignments(
-        teacher.id,
-      );
-    if (assignments.length !== 1) {
-      throw new ConflictException(
-        'Giáo viên phải có chính xác 1 lớp chủ nhiệm đang hoạt động',
-      );
-    }
-    const assignment = assignments[0];
-    const classId = assignment.class.id;
-    const academicYearStart = assignment.class.academic_year.name
-      .split('-')[0]
-      .slice(-2);
-    const gradeMatch = assignment.class.grade_level.match(/\d+/);
-    const gradeLevelNumber = gradeMatch ? gradeMatch[0].padStart(2, '0') : '00';
-
-    const codePrefix = `${academicYearStart}${gradeLevelNumber}`;
-
-    return {
-      teacher,
-      assignment,
-      classId,
-      codePrefix,
-    };
-  }
-
   private async _runAddStudentTransaction(
     classId: number,
     codePrefix: string,
@@ -310,7 +273,7 @@ export class TeacherBookService {
     if (dto.national_id) {
       const nationalIdHash = hashBlindIndex(dto.national_id);
       const existingStudent =
-        await this.teacherBookRepository.findStudentByNationalId(
+        await this.studentListRepository.findStudentByNationalId(
           nationalIdHash!,
         );
       if (existingStudent) {
@@ -320,11 +283,11 @@ export class TeacherBookService {
       }
     }
 
-    return this.teacherBookRepository.transaction(async (tx) => {
-      await this.teacherBookRepository.lockClassById(classId, tx);
+    return this.sharedRepository.transaction(async (tx) => {
+      await this.studentListRepository.lockClassById(classId, tx);
 
       const lastCode =
-        await this.teacherBookRepository.findLastStudentCodeByPrefix(
+        await this.studentListRepository.findLastStudentCodeByPrefix(
           codePrefix,
           tx,
         );
@@ -366,7 +329,7 @@ export class TeacherBookService {
         tx,
       );
 
-      const student = await this.teacherBookRepository.createStudent(
+      const student = await this.studentListRepository.createStudent(
         {
           user_id: user.id,
           student_code: studentCode,
@@ -390,11 +353,10 @@ export class TeacherBookService {
         tx,
       );
 
-      // 2. Tạo bản ghi Address sau khi đã có student.id
       if (dto.province_code || dto.ward_code || dto.street) {
-        await this.teacherBookRepository.createAddress(
+        await this.studentListRepository.createAddress(
           {
-            student_id: student.id, // Truyền student_id vào đây để liên kết (Thực thể yếu)
+            student_id: student.id,
             province_code: dto.province_code || '',
             ward_code: dto.ward_code || null,
             street: dto.street || null,
@@ -404,7 +366,7 @@ export class TeacherBookService {
         );
       }
 
-      const classStudent = await this.teacherBookRepository.createClassStudent(
+      const classStudent = await this.studentListRepository.createClassStudent(
         {
           class_id: classId,
           student_id: student.id,
@@ -437,7 +399,8 @@ export class TeacherBookService {
     const start = Date.now();
     this.logger.log(`[AUDIT] addStudent | user_id=${userId}`);
 
-    const { classId, codePrefix } = await this._resolveTeacherContext(userId);
+    const { classId, codePrefix } =
+      await this.teacherContextService.resolve(userId);
 
     const result = await this._runAddStudentTransaction(
       classId,
@@ -464,28 +427,17 @@ export class TeacherBookService {
     return responseDto;
   }
 
-  // ---------------------------------------------------------------------------
-  // Export Excel template
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Build and return an Excel template buffer for student import.
-   * All optional columns are included by default.
-   * Pass `exclude` query param (comma-separated column keys) to remove optional columns.
-   */
-  async exportStudentTemplate(userId: number): Promise<Buffer> {
+  async exportStudentTemplate(userId: number): Promise<ExcelExportResult> {
     this.logger.log(`[AUDIT] exportStudentTemplate | user_id=${userId}`);
 
-    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
-
-    // Fetch homeroom assignments for this teacher.
-    // NOTE: If teacher has no active assignment, template uses hardcoded sample data.
-    // Ownership scope: only the teacher's own assignments are fetched.
-    const assignments =
-      await this.teacherBookRepository.findActiveHomeroomAssignments(
-        teacher.id,
+    const teacher =
+      await this.teacherContextService.teacherHelper.resolveActiveTeacher(
+        userId,
       );
-    // Fallback sample data when teacher has no active homeroom assignment
+
+    const assignments =
+      await this.sharedRepository.findActiveHomeroomAssignments(teacher.id);
+
     let className = '10A1';
     let academicYearName = '2025-2026';
     let classId = 0;
@@ -496,12 +448,11 @@ export class TeacherBookService {
       classId = assignments[0].class.id;
     }
 
-    // Query active class students with address relations
     let mappedStudents: ExistingStudentTemplateData[] = [];
 
     if (classId > 0) {
       const classStudents =
-        await this.teacherBookRepository.findActiveClassStudentsForExport(
+        await this.studentListRepository.findActiveClassStudentsForExport(
           classId,
         );
 
@@ -536,24 +487,20 @@ export class TeacherBookService {
     const provinces = await this.addressRepository.getAllProvinces();
     const wards = await this.addressRepository.getAllWards();
 
-    return buildExcelTemplate(
+    const buffer = await buildExcelTemplate(
       className,
       academicYearName,
       mappedStudents,
       provinces,
       wards,
     );
+
+    return {
+      buffer,
+      filename: studentListFilename(academicYearName, className),
+    };
   }
 
-  // ---------------------------------------------------------------------------
-  // Import students from Excel
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Import students from an uploaded .xlsx buffer.
-   * Processes rows sequentially (not in parallel) to avoid deadlocks from
-   * the SELECT ... FOR UPDATE row lock inside addStudent's transaction.
-   */
   async importStudents(
     userId: number,
     fileBuffer: Buffer,
@@ -580,10 +527,15 @@ export class TeacherBookService {
       this.importFileHashCache.delete(fileHash);
     }, 120000);
 
-    const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
+    const teacher =
+      await this.teacherContextService.teacherHelper.resolveActiveTeacher(
+        userId,
+      );
 
-    // Parse Excel file (Fix C1 / expectedHeaders removed)
-    const parseResult = await parseExcelBuffer(fileBuffer, this.prisma);
+    const parseResult = await parseExcelBuffer(
+      fileBuffer,
+      this.studentListRepository.prisma,
+    );
     const { className, academicYearName, rows: parsedRows } = parseResult;
 
     if (parsedRows.length > MAX_IMPORT_ROWS) {
@@ -592,9 +544,8 @@ export class TeacherBookService {
       );
     }
 
-    // Find or create AcademicYear (with its semesters: SEMESTER_1, SEMESTER_2)
     let academicYear =
-      await this.teacherBookRepository.findAcademicYearByName(academicYearName);
+      await this.studentListRepository.findAcademicYearByName(academicYearName);
 
     if (!academicYear) {
       const yearParts = academicYearName.split('-');
@@ -605,20 +556,19 @@ export class TeacherBookService {
           `Niên khóa "${academicYearName}" không đúng định dạng YYYY-YYYY`,
         );
       }
-      academicYear = await this.teacherBookRepository.createAcademicYear({
+      academicYear = await this.studentListRepository.createAcademicYear({
         name: academicYearName,
         start_year: startYear,
         end_year: endYear,
       });
     }
 
-    // Find or create Class
     const startYearTwoDigits = String(academicYear.start_year).slice(-2);
     const endYearTwoDigits = String(academicYear.end_year).slice(-2);
     const classCode = `${className.toUpperCase()}-${startYearTwoDigits}${endYearTwoDigits}`;
 
     let classRecord =
-      await this.teacherBookRepository.findClassByCode(classCode);
+      await this.studentListRepository.findClassByCode(classCode);
 
     if (!classRecord) {
       let gradeLevel: 'GRADE_10' | 'GRADE_11' | 'GRADE_12' = 'GRADE_10';
@@ -627,7 +577,7 @@ export class TeacherBookService {
       } else if (className.includes('12')) {
         gradeLevel = 'GRADE_12';
       }
-      classRecord = await this.teacherBookRepository.createClass({
+      classRecord = await this.studentListRepository.createClass({
         class_code: classCode,
         name: className,
         grade_level: gradeLevel,
@@ -637,7 +587,6 @@ export class TeacherBookService {
 
     const classId = classRecord.id;
 
-    // Find or create HomeroomAssignment for this teacher, class, and SEMESTER_1 of that AcademicYear
     const semester1 = academicYear.semesters.find(
       (s) => s.name === 'SEMESTER_1',
     );
@@ -648,14 +597,14 @@ export class TeacherBookService {
     }
 
     const existingAssignment =
-      await this.teacherBookRepository.findHomeroomAssignment({
+      await this.studentListRepository.findHomeroomAssignment({
         teacher_id: teacher.id,
         class_id: classId,
         semester_id: semester1.id,
       });
 
     if (!existingAssignment) {
-      await this.teacherBookRepository.createHomeroomAssignment({
+      await this.studentListRepository.createHomeroomAssignment({
         teacher_id: teacher.id,
         class_id: classId,
         semester_id: semester1.id,
@@ -664,7 +613,6 @@ export class TeacherBookService {
       });
     }
 
-    // Generate student code prefix
     const academicYearStart = academicYear.name.split('-')[0].slice(-2);
     const gradeMatch = classRecord.grade_level.match(/\d+/);
     const gradeLevelNumber = gradeMatch ? gradeMatch[0].padStart(2, '0') : '00';
@@ -673,10 +621,8 @@ export class TeacherBookService {
     const failedRows: FailedRowDto[] = [];
     let successCount = 0;
 
-    // Sequential processing — avoids deadlock on classId row-level lock
     for (const parsed of parsedRows) {
       if (parsed.dto === null) {
-        // Validation error during parsing
         failedRows.push({
           row: parsed.rowIndex,
           reason: parsed.error ?? 'Lỗi không xác định',
@@ -686,7 +632,6 @@ export class TeacherBookService {
 
       try {
         if (importMode === 'UPDATE') {
-          // UPDATE MODE Safeguards
           if (!parsed.studentCode) {
             throw new BadRequestException(
               'Mã học sinh không được để trống khi chọn chế độ cập nhật',
@@ -694,7 +639,7 @@ export class TeacherBookService {
           }
 
           const classStudent =
-            await this.teacherBookRepository.findClassStudentByStudentCode(
+            await this.studentListRepository.findClassStudentByStudentCode(
               classId,
               parsed.studentCode,
             );
@@ -719,9 +664,8 @@ export class TeacherBookService {
             street: parsed.dto.street,
           });
         } else {
-          // CREATE MODE Safeguards: prevent duplicates
           const existingInClass =
-            await this.teacherBookRepository.findClassStudentByName(
+            await this.studentListRepository.findClassStudentByName(
               classId,
               parsed.dto.full_name,
               parsed.dto.date_of_birth || null,
@@ -770,9 +714,6 @@ export class TeacherBookService {
     };
   }
 
-  /**
-   * Lấy chi tiết thông tin của một học sinh trong lớp chủ nhiệm
-   */
   async getStudentClassDetail(
     userId: number,
     classStudentId: number,
@@ -781,9 +722,9 @@ export class TeacherBookService {
       `[AUDIT] getStudentClassDetail | user_id=${userId} | class_student_id=${classStudentId}`,
     );
 
-    const { classId } = await this._resolveTeacherContext(userId);
+    const { classId } = await this.teacherContextService.resolve(userId);
 
-    const classStudent = await this.teacherBookRepository.findClassStudentById(
+    const classStudent = await this.studentListRepository.findClassStudentById(
       classStudentId,
       classId,
     );
@@ -826,9 +767,6 @@ export class TeacherBookService {
     };
   }
 
-  /**
-   * Cập nhật thông tin học sinh trong lớp chủ nhiệm (GVCN)
-   */
   async updateStudentInfo(
     userId: number,
     classStudentId: number,
@@ -838,9 +776,9 @@ export class TeacherBookService {
       `[AUDIT] updateStudentInfo | user_id=${userId} | class_student_id=${classStudentId}`,
     );
 
-    const { classId } = await this._resolveTeacherContext(userId);
+    const { classId } = await this.teacherContextService.resolve(userId);
 
-    const classStudent = await this.teacherBookRepository.findClassStudentById(
+    const classStudent = await this.studentListRepository.findClassStudentById(
       classStudentId,
       classId,
     );
@@ -866,13 +804,12 @@ export class TeacherBookService {
       dto.parent_phone = normalizePhone(dto.parent_phone) || null;
     }
 
-    return this.teacherBookRepository.transaction(async (tx) => {
-      // 1. Kiểm tra trùng CCCD nếu có thay đổi
+    return this.sharedRepository.transaction(async (tx) => {
       if (dto.national_id) {
         const nationalIdHash = hashBlindIndex(dto.national_id);
         if (nationalIdHash) {
           const existingStudent =
-            await this.teacherBookRepository.findStudentByNationalId(
+            await this.studentListRepository.findStudentByNationalId(
               nationalIdHash,
               tx,
             );
@@ -884,8 +821,6 @@ export class TeacherBookService {
         }
       }
 
-      // 2. Xử lý logic Địa chỉ (Address) theo DB mới (Address chứa student_id)
-      // Lấy địa chỉ hiện tại từ mảng addresses (do quan hệ 1-nhiều hoặc 1-1 ở tầng Prisma)
       const currentAddress = student.addresses?.[0] || null;
 
       const hasAddressInput =
@@ -912,7 +847,7 @@ export class TeacherBookService {
 
         if (isAddressEmpty) {
           if (currentAddress) {
-            await this.teacherBookRepository.deleteAddressByStudentId(
+            await this.studentListRepository.deleteAddressByStudentId(
               student.id,
               tx,
             );
@@ -943,7 +878,7 @@ export class TeacherBookService {
             }
           }
 
-          await this.teacherBookRepository.upsertAddress({
+          await this.studentListRepository.upsertAddress({
             studentId: student.id,
             provinceCode: provinceCodeVal,
             wardCode: wardCodeVal || null,
@@ -952,7 +887,6 @@ export class TeacherBookService {
         }
       }
 
-      // 3. Chuẩn bị data cập nhật Student (Sử dụng StudentUpdateInput chuẩn của Prisma)
       const studentUpdateData: Prisma.StudentUpdateInput = {};
 
       if (dto.full_name !== undefined) {
@@ -971,7 +905,6 @@ export class TeacherBookService {
         studentUpdateData.parent_name = dto.parent_name;
       }
 
-      // SĐT phụ huynh
       if (dto.parent_phone !== undefined) {
         if (dto.parent_phone === null || dto.parent_phone.trim() === '') {
           studentUpdateData.parent_phone = null;
@@ -984,7 +917,6 @@ export class TeacherBookService {
         }
       }
 
-      // Số điện thoại học sinh
       if (dto.phone !== undefined) {
         if (dto.phone === null || dto.phone.trim() === '') {
           studentUpdateData.phone = null;
@@ -995,7 +927,6 @@ export class TeacherBookService {
         }
       }
 
-      // CCCD học sinh
       if (dto.national_id !== undefined) {
         if (dto.national_id === null || dto.national_id.trim() === '') {
           studentUpdateData.national_id = null;

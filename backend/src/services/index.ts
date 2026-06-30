@@ -1,27 +1,39 @@
 export * from './auth.service';
 export * from './user.service';
 export * from './media.service';
-export * from './teacher-book.service';
 export * from './address.service';
 export * from './gradebook.service';
 export * from './curriculum.service';
+export * from './teacher-context.service';
+export * from './student-list.service';
+export * from './student-monitoring.service';
 
 import { AuthService } from './auth.service';
 import { UserService } from './user.service';
 import { MediaService } from './media.service';
-import { TeacherBookService } from './teacher-book.service';
 import { AddressService } from './address.service';
 import { GradebookService } from './gradebook.service';
 import { CurriculumService } from './curriculum.service';
 import { TeacherHelper } from '../common/helpers/teacher.helper';
+import { TeacherBookSharedRepository } from '../repositories/teacher-book-shared.repository';
+import { TeacherContextService } from './teacher-context.service';
+import { StudentListRepository } from '../repositories/student-list.repository';
+import { StudentListService } from './student-list.service';
+import { StudentMonitoringRepository } from '../repositories/student-monitoring.repository';
+import { StudentMonitoringService } from './student-monitoring.service';
 
 export const SERVICES = [
   AuthService,
   UserService,
   MediaService,
-  TeacherBookService,
   AddressService,
   GradebookService,
   CurriculumService,
   TeacherHelper,
+  TeacherBookSharedRepository,
+  TeacherContextService,
+  StudentListRepository,
+  StudentListService,
+  StudentMonitoringRepository,
+  StudentMonitoringService,
 ];

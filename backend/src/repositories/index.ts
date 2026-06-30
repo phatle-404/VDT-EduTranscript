@@ -1,22 +1,28 @@
 export * from './user.repository';
-export * from './teacher-book.repository';
 export * from './blacklist.repository';
 export * from './address.repository';
 export * from './gradebook.repository';
 export * from './curriculum.repository';
+export * from './teacher-book-shared.repository';
+export * from './student-list.repository';
+export * from './student-monitoring.repository';
 
 import { UserRepository } from './user.repository';
-import { TeacherBookRepository } from './teacher-book.repository';
 import { BlacklistRepository } from './blacklist.repository';
 import { AddressRepository } from './address.repository';
 import { GradebookRepository } from './gradebook.repository';
 import { CurriculumRepository } from './curriculum.repository';
+import { TeacherBookSharedRepository } from './teacher-book-shared.repository';
+import { StudentListRepository } from './student-list.repository';
+import { StudentMonitoringRepository } from './student-monitoring.repository';
 
 export const REPOSITORIES = [
   UserRepository,
-  TeacherBookRepository,
   BlacklistRepository,
   AddressRepository,
   GradebookRepository,
   CurriculumRepository,
+  TeacherBookSharedRepository,
+  StudentListRepository,
+  StudentMonitoringRepository,
 ];

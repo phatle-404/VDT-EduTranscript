@@ -5,13 +5,13 @@ import {
   parseGenderFromLabel,
   parseEthnicityFromLabel,
   ETHNICITY_LABEL_MAP,
-} from '../enums/index.enum';
-import { CreateStudentDto } from '../../dtos/teacher-book.dto';
-import { PrismaService } from '../../prisma/prisma.service';
+} from '../../enums/index.enum';
+import { CreateStudentDto } from '../../../dtos/teacher-book.dto';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { normalizePhone, normalizeNationalId } from './crypto.util';
-import { EXCEL_DATE_SERIAL_MIN, EXCEL_DATE_SERIAL_MAX } from '../constants';
+import { normalizePhone, normalizeNationalId } from '../crypto.util';
+import { EXCEL_DATE_SERIAL_MIN, EXCEL_DATE_SERIAL_MAX } from '../../constants';
 
 /**
  * Safely converts an ExcelJS CellValue to a plain string.

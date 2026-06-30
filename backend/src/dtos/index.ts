@@ -7,3 +7,5 @@ export * from './gradebook.dto';
 export * from './curriculum.dto';
 export * from './teacher.dto';
 export * from './media.dto';
+export * from './student-monitoring.dto';
+export * from './respond-dispute.dto';

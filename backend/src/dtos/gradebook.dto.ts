@@ -6,6 +6,7 @@ import {
   EvaluationType,
   GradebookStatus,
   ProofType,
+  DisputeStatus,
 } from '@prisma/client';
 import {
   IsInt,
@@ -162,6 +163,40 @@ class StudentGradeRowResponseDto {
 
   @ApiProperty({ type: [MediaResponseDto] })
   score_proofs!: MediaResponseDto[];
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @IsInt()
+  student_grade_id?: number;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  is_disputed?: boolean;
+
+  @ApiPropertyOptional({
+    enum: DisputeStatus,
+    example: DisputeStatus.PENDING,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(DisputeStatus)
+  dispute_status?: DisputeStatus | null;
+
+  @ApiPropertyOptional({
+    example: 'Sai điểm cuối kỳ',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  dispute_reason?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Đã nhận khiếu nại',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  dispute_reply?: string | null;
 }
 
 export class GradebookDataResponseDto {

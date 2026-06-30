@@ -4,12 +4,16 @@ import { TeacherBookController } from './teacher-book.controller';
 import { AddressController } from './address.controller';
 import { GradebookController } from './gradebook.controller';
 import { CurriculumController } from './curriculum.controller';
+import { StudentListController } from './student-list.controller';
+import { StudentMonitoringController } from './student-monitoring.controller';
 
 export const CONTROLLERS = [
   AuthController,
   UserController,
-  TeacherBookController,
   AddressController,
   GradebookController,
   CurriculumController,
+  TeacherBookController,
+  StudentListController,
+  StudentMonitoringController,
 ];
