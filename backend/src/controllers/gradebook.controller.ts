@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Param,
   Query,
@@ -111,11 +112,14 @@ export class GradebookController {
     this.logger.log(
       `[AUDIT] exportGradebook | user_id=${user.sub} | role=${user.role} | subject_id=${query.subject_id}`,
     );
-    const buffer = await this.gradebookService.exportGradebook(user.sub, query);
+    const { buffer, filename } = await this.gradebookService.exportGradebook(
+      user.sub,
+      query,
+    );
     res.set({
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': 'attachment; filename=Bang_Diem.xlsx',
+      'Content-Disposition': `attachment; filename="${filename}"`,
       'Content-Length': buffer.length,
     });
     res.end(buffer);
@@ -221,7 +225,7 @@ export class GradebookController {
 
   @ApiBearerAuth()
   @Roles(UserRole.TEACHER)
-  @Post(':assignmentId')
+  @Patch(':assignmentId')
   @ApiOperation({ summary: 'Lưu bảng điểm từ giao diện Web' })
   @ApiParam({
     name: 'assignmentId',
@@ -249,7 +253,7 @@ export class GradebookController {
 
   @ApiBearerAuth()
   @Roles(UserRole.TEACHER)
-  @Post(':assignmentId/submit')
+  @Patch(':assignmentId/submit')
   @ApiOperation({ summary: 'Nộp bảng điểm học kỳ (Khóa ghi)' })
   @ApiParam({
     name: 'assignmentId',

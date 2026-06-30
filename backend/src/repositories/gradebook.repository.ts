@@ -6,6 +6,7 @@ import {
   GradebookStatus,
   Prisma,
   Media,
+  DisputeStatus,
 } from '@prisma/client';
 
 export interface StudentWithGrades {
@@ -18,6 +19,12 @@ export interface StudentWithGrades {
   average_score: number | null;
   remark: string | null;
   score_proofs: Media[];
+  student_grade_id?: number;
+  is_disputed?: boolean;
+  dispute_status?: DisputeStatus | null;
+  dispute_reason?: string | null;
+  dispute_reply?: string | null;
+  dispute_id?: number | null;
 }
 
 @Injectable()
@@ -186,11 +193,13 @@ export class GradebookRepository {
             student_grades: {
               where: { gradebook_id: gradebookId },
               select: {
+                id: true,
                 score_midterm: true,
                 score_final: true,
                 average_score: true,
                 remark: true,
                 score_proofs: true,
+                dispute: true,
                 frequent_scores: {
                   select: {
                     score_index: true,
@@ -236,6 +245,12 @@ export class GradebookRepository {
         average_score: grade?.average_score ?? null,
         remark: grade?.remark ?? null,
         score_proofs: [...midtermFinalProofs, ...frequentProofs],
+        student_grade_id: grade?.id,
+        is_disputed: !!grade?.dispute,
+        dispute_status: grade?.dispute?.status ?? null,
+        dispute_reason: grade?.dispute?.reason ?? null,
+        dispute_reply: grade?.dispute?.reply ?? null,
+        dispute_id: grade?.dispute?.id ?? null,
       };
     });
   }
@@ -297,11 +312,13 @@ export class GradebookRepository {
             student_grades: {
               where: { gradebook_id: gradebookId },
               select: {
+                id: true,
                 score_midterm: true,
                 score_final: true,
                 average_score: true,
                 remark: true,
                 score_proofs: true,
+                dispute: true,
                 frequent_scores: {
                   select: {
                     score_index: true,
@@ -345,6 +362,12 @@ export class GradebookRepository {
         average_score: grade?.average_score ?? null,
         remark: grade?.remark ?? null,
         score_proofs: [...midtermFinalProofs, ...frequentProofs],
+        student_grade_id: grade?.id,
+        is_disputed: !!grade?.dispute,
+        dispute_status: grade?.dispute?.status ?? null,
+        dispute_reason: grade?.dispute?.reason ?? null,
+        dispute_reply: grade?.dispute?.reply ?? null,
+        dispute_id: grade?.dispute?.id ?? null,
       };
     });
   }

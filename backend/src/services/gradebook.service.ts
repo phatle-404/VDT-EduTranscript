@@ -36,13 +36,18 @@ import {
   parseGradebookExcelBuffer,
   ExcelClassSheetData,
   ExcelStudentGradeRow,
-} from '../common/utils/gradebook-excel.util';
+} from '../common/utils/excel/gradebook-excel.util';
+import {
+  ExcelExportResult,
+  gradebookFilename,
+} from '../common/utils/excel/excel-filename.util';
 import {
   EvaluationType,
   GradebookStatus,
   MediaType,
   ProofType,
   Media,
+  DisputeStatus,
 } from '@prisma/client';
 import { MediaService } from './media.service';
 
@@ -227,7 +232,7 @@ export class GradebookService {
   async exportGradebook(
     userId: number,
     query: ExportGradebookQueryDto,
-  ): Promise<Buffer> {
+  ): Promise<ExcelExportResult> {
     const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
     const assignments = await this.gradebookRepository.findAssignmentsForExport(
@@ -282,7 +287,7 @@ export class GradebookService {
       `[AUDIT] exportGradebook | user_id=${userId} | subject=${subject.name} | classes=${classSheets.length}`,
     );
 
-    return buildGradebookExcelTemplate(
+    const buffer = await buildGradebookExcelTemplate(
       subject.name,
       subject.evaluation_type,
       subject.frequent_score_count,
@@ -290,6 +295,19 @@ export class GradebookService {
       query.academic_year,
       classSheets,
     );
+
+    const className = classSheets.length === 1 ? classSheets[0].className : '';
+
+    return {
+      buffer,
+      filename: gradebookFilename(
+        query.academic_year,
+        className,
+        subject.name,
+        query.semester,
+        teacher.full_name,
+      ),
+    };
   }
 
   async importGradebook(
@@ -669,11 +687,30 @@ export class GradebookService {
     const gradebook =
       await this.gradebookRepository.upsertGradebook(assignmentId);
 
-    if (
+    const isLocked =
       gradebook.status !== GradebookStatus.DRAFT &&
-      gradebook.status !== GradebookStatus.REJECTED
-    ) {
-      throw new BadRequestException('Sổ điểm đã khóa, không thể chỉnh sửa');
+      gradebook.status !== GradebookStatus.REJECTED;
+
+    if (isLocked) {
+      const studentGrades =
+        await this.gradebookRepository.prisma.studentGrade.findMany({
+          where: { gradebook_id: gradebook.id },
+          include: { dispute: true },
+        });
+
+      for (const row of body.students) {
+        const existingGrade = studentGrades.find(
+          (sg) => sg.student_id === row.student_id,
+        );
+        const hasPendingDispute =
+          existingGrade?.dispute &&
+          existingGrade.dispute.status === DisputeStatus.PENDING;
+        if (!hasPendingDispute) {
+          throw new BadRequestException(
+            'Sổ điểm đã khóa. Bạn chỉ được phép cập nhật điểm cho những học sinh có khiếu nại đang chờ xử lý.',
+          );
+        }
+      }
     }
 
     const endDate = assignment.semester.end_date;
@@ -747,6 +784,23 @@ export class GradebookService {
             frequent[idx],
             tx,
           );
+        }
+
+        const dispute = await tx.gradeDispute.findFirst({
+          where: {
+            student_grade_id: gradeId,
+            status: DisputeStatus.PENDING,
+          },
+        });
+        if (dispute) {
+          await tx.gradeDispute.update({
+            where: { id: dispute.id },
+            data: {
+              status: DisputeStatus.RESOLVED,
+              reply: 'Đã xác minh và cập nhật lại điểm.',
+              replied_at: new Date(),
+            },
+          });
         }
       }
     });

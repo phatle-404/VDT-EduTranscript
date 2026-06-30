@@ -271,6 +271,7 @@ model StudentGrade {
   score_proofs    Media[]          @relation("GradeProofs")
   gradebook       SubjectGradebook @relation(fields: [gradebook_id], references: [id])
   student         Student          @relation(fields: [student_id], references: [id])
+  dispute         GradeDispute?    @relation("GradeDisputes")
 
   @@unique([gradebook_id, student_id])
   @@map("StudentGrades")
@@ -322,10 +323,12 @@ model StudentTermSummary {
   total_average Float?
   academic_rank AcademicRank?
   computed_at   DateTime?
+  is_verified   Boolean       @default(false)
   class         Class         @relation(fields: [class_id], references: [id])
   semester      Semester      @relation(fields: [semester_id], references: [id])
   student       Student       @relation(fields: [student_id], references: [id])
 
+  @@unique([student_id, class_id, semester_id])
   @@map("StudentTermSummaries")
 }
 
@@ -497,3 +500,25 @@ enum Ethnicity {
   O_DU
   KHAC
 }
+
+model GradeDispute {
+  id                Int           @id @default(autoincrement())
+  student_grade_id  Int           @unique
+  reason            String
+  status            DisputeStatus @default(PENDING)
+  reply             String?
+  replied_at        DateTime?
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+
+  student_grade     StudentGrade  @relation("GradeDisputes", fields: [student_grade_id], references: [id], onDelete: Cascade)
+
+  @@map("GradeDisputes")
+}
+
+enum DisputeStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+

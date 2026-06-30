@@ -4,7 +4,7 @@ import {
   cellToDate,
   buildExcelTemplate,
   parseExcelBuffer,
-} from '../common/utils/teacherbook.excel.util';
+} from '../common/utils/excel/teacherbook.excel.util';
 
 describe('excel.util unit tests', () => {
   describe('cellToText', () => {
