@@ -4,11 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Users,
-  FileSpreadsheet,
-} from "lucide-react";
+import { LayoutDashboard, Users, FileSpreadsheet } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -84,7 +80,7 @@ export default function AppSidebar() {
               priority
             />
           ) : (
-            <div className="flex w-full items-center pl-2">
+            <div className="flex w-full items-center pl-2 justify-between">
               <Image
                 src="/web_logo.svg"
                 alt="EduTranscript Logo"
@@ -93,6 +89,9 @@ export default function AppSidebar() {
                 className="object-contain"
                 priority
               />
+              <span className="bg-primary/10 text-primary border border-primary/20 text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded mr-2 select-none">
+                GV
+              </span>
             </div>
           )}
         </div>
@@ -114,18 +113,18 @@ export default function AppSidebar() {
                     "flex w-full items-center gap-3 rounded px-3 py-2.5 transition-all duration-200 font-medium text-sm",
                     active
                       ? "bg-primary text-primary-foreground hover:bg-primary/95"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                   )}
                 >
                   <Icon
                     className={cn(
                       "h-[18px] w-[18px] shrink-0",
-                      active ? "text-primary-foreground" : "text-muted-foreground"
+                      active
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground",
                     )}
                   />
-                  {!isCollapsed && (
-                    <span className="truncate">{tab.name}</span>
-                  )}
+                  {!isCollapsed && <span className="truncate">{tab.name}</span>}
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );
