@@ -60,7 +60,7 @@ export function ImportDialog({
       return false;
     }
     if (file.size > MAX_FILE_SIZE) {
-      toast.error("Dung lượng file tối đa là 5MB");
+      toast.error("Dung lượng file tối đa là 2MB");
       return false;
     }
     return true;
@@ -252,7 +252,7 @@ export function ImportDialog({
                 </div>
               )}
               <span className="text-[9px] text-muted-foreground bg-secondary/80 px-2.5 py-1 rounded-sm border border-border/50 font-mono">
-                Hỗ trợ: .xlsx, .xls (Tối đa 5MB)
+                Hỗ trợ: .xlsx, .xls (Tối đa 2MB)
               </span>
             </>
           )}

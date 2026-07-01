@@ -8,11 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Sparkles,
-  Edit2,
-  FileText,
-} from "lucide-react";
+import { UserPlus, Edit2, FileText } from "lucide-react";
 import { getClassStudentStatusBadge } from "@/enums/class-student-statuses";
 import { StudentInClass, StudentDetail } from "@/types";
 import { cn } from "@/lib/utils";
@@ -55,7 +51,7 @@ export default function StudentDialog({
             "p-6 border-b border-border",
             mode === "view"
               ? "bg-linear-to-b from-accent/30 to-card"
-              : "bg-card"
+              : "bg-card",
           )}
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -69,7 +65,7 @@ export default function StudentDialog({
                 <DialogTitle className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
                   {mode === "add" && (
                     <>
-                      <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+                      <UserPlus className="h-4 w-4 text-primary" />
                       Thêm Học Sinh Mới
                     </>
                   )}
@@ -87,9 +83,12 @@ export default function StudentDialog({
                   )}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1.5">
-                  {mode === "add" && "Nhập đầy đủ thông tin để thêm học sinh thủ công vào lớp chủ nhiệm."}
-                  {mode === "view" && `Chi tiết học bạ của học sinh ${detailedStudent?.full_name || ""}.`}
-                  {mode === "edit" && `Thay đổi thông tin học bạ của học sinh ${detailedStudent?.full_name || ""}.`}
+                  {mode === "add" &&
+                    "Nhập đầy đủ thông tin để thêm học sinh thủ công vào lớp chủ nhiệm."}
+                  {mode === "view" &&
+                    `Chi tiết học bạ của học sinh ${detailedStudent?.full_name || ""}.`}
+                  {mode === "edit" &&
+                    `Thay đổi thông tin học bạ của học sinh ${detailedStudent?.full_name || ""}.`}
                 </DialogDescription>
               </div>
             </div>
@@ -97,7 +96,9 @@ export default function StudentDialog({
             {/* Trạng thái lớp & nút sửa nhanh khi ở mode view */}
             {mode === "view" && detailedStudent && (
               <div className="flex items-center gap-2 self-start md:self-center">
-                {getClassStudentStatusBadge(detailedStudent.class_student_status)}
+                {getClassStudentStatusBadge(
+                  detailedStudent.class_student_status,
+                )}
                 {onModeChange && (
                   <Button
                     onClick={() => onModeChange("edit")}

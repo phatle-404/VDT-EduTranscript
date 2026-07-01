@@ -18,14 +18,20 @@ interface UnsavedWarningProps {
   onCancel: () => void;
 }
 
-export function UnsavedWarning({ isDirty, onConfirm, onCancel }: UnsavedWarningProps) {
+export function UnsavedWarning({
+  isDirty,
+  onConfirm,
+  onCancel,
+}: UnsavedWarningProps) {
   const [showDialog, setShowDialog] = React.useState(false);
+  const pendingNavigation = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (!isDirty) return;
 
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
+      setShowDialog(true);
     };
 
     window.addEventListener("beforeunload", handler);
@@ -33,23 +39,25 @@ export function UnsavedWarning({ isDirty, onConfirm, onCancel }: UnsavedWarningP
   }, [isDirty]);
 
   React.useEffect(() => {
-    const handleRouteChange = () => {
-      if (isDirty) {
-        setShowDialog(true);
-      }
+    if (!isDirty) return;
+
+    const handlePopState = () => {
+      setShowDialog(true);
     };
 
-    window.addEventListener("popstate", handleRouteChange);
-    return () => window.removeEventListener("popstate", handleRouteChange);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, [isDirty]);
 
   const handleConfirm = () => {
     setShowDialog(false);
+    pendingNavigation.current = null;
     onConfirm();
   };
 
   const handleCancel = () => {
     setShowDialog(false);
+    pendingNavigation.current = null;
     onCancel();
   };
 
@@ -62,7 +70,8 @@ export function UnsavedWarning({ isDirty, onConfirm, onCancel }: UnsavedWarningP
             Cảnh báo thay đổi chưa lưu
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground leading-normal">
-            Bạn có thay đổi chưa lưu trong bảng điểm. Nếu rời đi bây giờ, các thay đổi này sẽ bị mất.
+            Bạn có thay đổi chưa lưu. Nếu rời đi bây giờ, các thay đổi này sẽ bị
+            mất.
           </DialogDescription>
         </DialogHeader>
 

@@ -11,7 +11,12 @@ interface SubjectTabsProps {
   isLoading?: boolean;
 }
 
-export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoading }: SubjectTabsProps) {
+export function SubjectTabs({
+  assignments,
+  selectedAssignmentId,
+  onSelect,
+  isLoading,
+}: SubjectTabsProps) {
   const groupedBySubject = React.useMemo(() => {
     const map = new Map<string, SubjectAssignment[]>();
     assignments.forEach((a) => {
@@ -26,7 +31,10 @@ export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoa
     return (
       <div className="border-b border-border bg-secondary/15 px-4 flex items-center gap-1">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="px-4 py-3 h-10 animate-pulse bg-muted rounded" />
+          <div
+            key={i}
+            className="px-4 py-3 h-10 animate-pulse bg-muted rounded"
+          />
         ))}
       </div>
     );
@@ -35,26 +43,30 @@ export function SubjectTabs({ assignments, selectedAssignmentId, onSelect, isLoa
   if (assignments.length === 0) return null;
 
   return (
-    <div className="border-b border-border bg-secondary/15 px-4 flex items-center flex-wrap gap-1 overflow-x-auto scrollbar-none">
-      {Array.from(groupedBySubject.entries()).map(([subjectName, subjectAssignments]) => {
-        const firstAssignment = subjectAssignments[0];
-        const isActive = subjectAssignments.some((a) => a.id === selectedAssignmentId);
+    <div className="border-b border-border bg-secondary/15 px-4 flex items-center flex-nowrap gap-1 overflow-x-auto scrollbar-none">
+      {Array.from(groupedBySubject.entries()).map(
+        ([subjectName, subjectAssignments]) => {
+          const firstAssignment = subjectAssignments[0];
+          const isActive = subjectAssignments.some(
+            (a) => a.id === selectedAssignmentId,
+          );
 
-        return (
-          <button
-            key={subjectName}
-            onClick={() => onSelect(firstAssignment.id)}
-            className={cn(
-              "px-4 py-3 text-xs font-bold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
-              isActive
-                ? "border-primary text-primary bg-primary/5"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-            )}
-          >
-            {subjectName}
-          </button>
-        );
-      })}
+          return (
+            <button
+              key={subjectName}
+              onClick={() => onSelect(firstAssignment.id)}
+              className={cn(
+                "px-4 py-3 text-xs font-semibold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
+                isActive
+                  ? "border-primary text-primary bg-primary/5"
+                  : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/50",
+              )}
+            >
+              {subjectName}
+            </button>
+          );
+        },
+      )}
     </div>
   );
 }

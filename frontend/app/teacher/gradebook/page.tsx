@@ -515,14 +515,11 @@ export default function GradebookPage() {
       />
 
       <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-black text-foreground tracking-tight">
-              Sổ điểm bộ môn
-            </h1>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          </div>
-          <p className="text-xs text-muted-foreground font-medium">
+        <div className="space-y-0.5">
+          <h1 className="text-xl font-bold text-foreground tracking-tight">
+            Sổ điểm
+          </h1>
+          <p className="text-xs text-muted-foreground">
             Quản lý điểm kiểm tra, bài kiểm tra và nhận xét theo môn học
           </p>
         </div>

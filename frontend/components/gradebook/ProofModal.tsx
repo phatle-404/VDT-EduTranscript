@@ -182,7 +182,7 @@ export function ProofModal({
 
   const addFiles = (files: File[]) => {
     const validFiles: File[] = [];
-    const MAX_FILE_SIZE = 5 * 1024 * 1024;
+    const MAX_FILE_SIZE = 2 * 1024 * 1024;
 
     for (const file of files) {
       const isImage = file.type.startsWith("image/");
@@ -196,7 +196,7 @@ export function ProofModal({
       }
 
       if (file.size > MAX_FILE_SIZE) {
-        toast.error(`File ${file.name} vượt quá dung lượng tối đa 5MB`);
+        toast.error(`File ${file.name} vượt quá dung lượng tối đa 2MB`);
         continue;
       }
 
@@ -394,7 +394,7 @@ export function ProofModal({
                         Kéo thả hoặc Click để tải lên
                       </p>
                       <p className="text-[10px] text-muted-foreground">
-                        Hỗ trợ ảnh (JPG, PNG) hoặc PDF tối đa 5MB
+                        Hỗ trợ ảnh (JPG, PNG) hoặc PDF tối đa 2MB
                       </p>
                     </div>
                   </label>

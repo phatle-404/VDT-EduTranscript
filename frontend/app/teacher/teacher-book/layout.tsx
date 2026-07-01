@@ -53,11 +53,6 @@ export default function TeacherBookLayout({
     return (
       <div className="space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-4 w-24 rounded" />
-            <Skeleton className="h-1.5 w-1.5 rounded-full animate-pulse" />
-            <Skeleton className="h-3.5 w-20 rounded" />
-          </div>
           <Skeleton className="h-8 w-64 rounded" />
           <Skeleton className="h-4 w-80 rounded" />
         </div>
@@ -110,28 +105,23 @@ export default function TeacherBookLayout({
 
   return (
     <div className="space-y-6">
-
       {/* Global Class Header - Displayed ABOVE tabs */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold tracking-wider uppercase">
-            Sổ chủ nhiệm
-          </span>
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-[10px] text-muted-foreground font-medium">Đang hoạt động</span>
-        </div>
-        <h1 className="text-2xl font-black text-foreground tracking-tight flex items-baseline gap-2">
+      <div className="space-y-0.5">
+        <h1 className="text-xl font-bold text-foreground tracking-tight">
           Sổ chủ nhiệm
-          <span className="text-primary font-light text-lg">/ Lớp {currentClass}</span>
+          <span className="ml-2 text-base font-normal text-muted-foreground">
+            — Lớp {currentClass}
+          </span>
         </h1>
-        <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/60" />
-          Niên khoá: <span className="font-semibold text-foreground">{currentYear}</span>
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+          Niên khoá:{" "}
+          <span className="font-medium text-foreground">{currentYear}</span>
           <span className="text-muted-foreground/40">•</span>
-          Kỳ học: <span className="font-semibold text-foreground">{semesterLabel}</span>
+          Kỳ học:{" "}
+          <span className="font-medium text-foreground">{semesterLabel}</span>
         </p>
       </div>
-
 
       {/* Horizontal Sub-tabs Navigation */}
       <div className="border-b border-border bg-card/50 backdrop-blur-sm -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pt-2 pb-0">
@@ -148,10 +138,15 @@ export default function TeacherBookLayout({
                   "relative flex items-center gap-2 py-3 px-1 text-sm font-semibold transition-all duration-200 cursor-pointer select-none",
                   isActive
                     ? "text-primary font-bold"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-4 w-4", isActive ? "text-primary" : "text-muted-foreground")} />
+                <Icon
+                  className={cn(
+                    "h-4 w-4",
+                    isActive ? "text-primary" : "text-muted-foreground",
+                  )}
+                />
                 <span>{tab.name}</span>
                 {isActive && (
                   <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-primary rounded-t-full active-tab-line" />
