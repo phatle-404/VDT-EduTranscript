@@ -14,6 +14,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from '../services';
 import { LoginDto } from '../dtos';
@@ -25,6 +26,7 @@ import type { JwtPayload } from '../common/utils/jwt.util';
 const COOKIE_NAME = 'access_token';
 const COOKIE_OPTIONS = {
   httpOnly: true,
+  // TODO: Đổi sang 'strict' khi frontend và backend cùng domain (production)
   sameSite: 'lax' as const,
   secure: process.env.NODE_ENV === 'production',
   maxAge: 8 * 60 * 60 * 1000, // 8 giờ (ms)
@@ -39,6 +41,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @ApiOperation({ summary: 'Đăng nhập' })
   @ApiResponse({ status: 200, description: 'Đăng nhập thành công' })
   @ApiResponse({ status: 401, description: 'Sai tên đăng nhập hoặc mật khẩu' })

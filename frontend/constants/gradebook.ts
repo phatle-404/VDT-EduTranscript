@@ -1,4 +1,4 @@
-export const MAX_FILE_SIZE = 5 * 1024 * 1024;
+export const MAX_FILE_SIZE = 2 * 1024 * 1024;
 export const ALLOWED_EXCEL_EXTENSIONS = ["xlsx", "xls"] as const;
 export const EXCEL_ACCEPT_ATTRIBUTE = ".xlsx,.xls";
 export const SCORE_REGEX = /^\d{0,2}(\.\d{0,1})?$/;

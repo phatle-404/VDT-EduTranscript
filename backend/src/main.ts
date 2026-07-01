@@ -12,6 +12,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  const isDev = configService.get<string>('NODE_ENV') !== 'production';
+
   // Helmet middleware for secure HTTP headers
   app.use(
     helmet({
@@ -20,7 +22,10 @@ async function bootstrap() {
           defaultSrc: [`'self'`],
           styleSrc: [`'self'`, `'unsafe-inline'`],
           imgSrc: [`'self'`, 'data:', 'res.cloudinary.com'],
-          scriptSrc: [`'self'`, `'unsafe-inline'`, `'unsafe-eval'`],
+          // unsafe-eval + unsafe-inline chỉ cho dev (Swagger UI cần)
+          scriptSrc: isDev
+            ? [`'self'`, `'unsafe-inline'`, `'unsafe-eval'`]
+            : [`'self'`],
         },
       },
     }),
@@ -55,17 +60,19 @@ async function bootstrap() {
   // Đăng ký Prisma Client Exception Filter toàn cục
   app.useGlobalFilters(new PrismaClientExceptionFilter());
 
-  // Cấu hình Swagger
-  const config = new DocumentBuilder()
-    .setTitle('VDT-EduTranscript API')
-    .setDescription('Tài liệu mô tả API cho hệ thống VDT-EduTranscript')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .addCookieAuth('access_token')
-    .build();
+  // Cấu hình Swagger — chỉ bật ở dev
+  if (isDev) {
+    const config = new DocumentBuilder()
+      .setTitle('VDT-EduTranscript API')
+      .setDescription('Tài liệu mô tả API cho hệ thống VDT-EduTranscript')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .addCookieAuth('access_token')
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = configService.get<number>('PORT') ?? 3000;
   await app.listen(port);
