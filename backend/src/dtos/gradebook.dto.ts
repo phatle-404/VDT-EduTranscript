@@ -261,7 +261,7 @@ export class GradebookDataResponseDto {
   students!: StudentGradeRowResponseDto[];
 }
 
-export class ExportGradebookQueryDto {
+export class GradebookFileQueryDto {
   @ApiProperty({ example: '2025-2026' })
   @IsString()
   @IsNotEmpty()
@@ -286,32 +286,9 @@ export class ExportGradebookQueryDto {
   @Min(1)
   class_id?: number;
 }
-
-export class ImportGradebookQueryDto {
-  @ApiProperty({ example: '2025-2026' })
-  @IsString()
-  @IsNotEmpty()
-  academic_year!: string;
-
-  @ApiProperty({ enum: SemesterName, example: SemesterName.SEMESTER_1 })
-  @IsEnum(SemesterName)
-  @IsNotEmpty()
-  semester!: SemesterName;
-
-  @ApiProperty({ example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @IsNotEmpty()
-  subject_id!: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  class_id?: number;
-}
+// Backward-compat aliases — helps controller/service without needing changes
+export { GradebookFileQueryDto as ExportGradebookQueryDto };
+export { GradebookFileQueryDto as ImportGradebookQueryDto };
 
 export class ImportedSheetResultDto {
   @ApiProperty({ example: '10A1' })

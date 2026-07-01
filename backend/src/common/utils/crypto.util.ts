@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { Logger } from '@nestjs/common';
 import {
   CBC_ALGORITHM,
   GCM_ALGORITHM,
@@ -6,10 +7,17 @@ import {
   NATIONAL_ID_LENGTH,
 } from '../constants';
 
+const logger = new Logger('CryptoUtil');
+
 function getRequiredEnvKey(key: string): string {
   const value = process.env[key];
   if (!value && process.env.NODE_ENV === 'production') {
     throw new Error(`Missing required env var: ${key}`);
+  }
+  if (!value) {
+    logger.warn(
+      `[CRYPTO] Missing env var "${key}" — using dev-fallback. NEVER deploy to production without this key.`,
+    );
   }
   return value || 'dev-fallback-only';
 }
@@ -35,7 +43,9 @@ export function encrypt(text: string | null | undefined): string | null {
     const authTag = cipher.getAuthTag().toString('hex');
     return `${iv.toString('hex')}:${encrypted}:${authTag}`;
   } catch (error) {
-    console.error('Encryption failed:', error);
+    logger.error(
+      `[CRYPTO] encrypt failed | ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
     return null;
   }
 }

@@ -23,8 +23,7 @@ import {
   SubjectAssignmentsResponseDto,
   GetGradebookQueryDto,
   GradebookDataResponseDto,
-  ExportGradebookQueryDto,
-  ImportGradebookQueryDto,
+  GradebookFileQueryDto,
   ImportGradebookResponseDto,
   ImportedSheetResultDto,
   SaveGradebookDto,
@@ -231,7 +230,7 @@ export class GradebookService {
 
   async exportGradebook(
     userId: number,
-    query: ExportGradebookQueryDto,
+    query: GradebookFileQueryDto,
   ): Promise<ExcelExportResult> {
     const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
@@ -313,7 +312,7 @@ export class GradebookService {
   async importGradebook(
     userId: number,
     fileBuffer: Buffer,
-    query: ImportGradebookQueryDto,
+    query: GradebookFileQueryDto,
   ): Promise<ImportGradebookResponseDto> {
     const teacher = await this.teacherHelper.resolveActiveTeacher(userId);
 
@@ -684,35 +683,7 @@ export class GradebookService {
       );
     }
 
-    const gradebook =
-      await this.gradebookRepository.upsertGradebook(assignmentId);
-
-    const isLocked =
-      gradebook.status !== GradebookStatus.DRAFT &&
-      gradebook.status !== GradebookStatus.REJECTED;
-
-    if (isLocked) {
-      const studentGrades =
-        await this.gradebookRepository.prisma.studentGrade.findMany({
-          where: { gradebook_id: gradebook.id },
-          include: { dispute: true },
-        });
-
-      for (const row of body.students) {
-        const existingGrade = studentGrades.find(
-          (sg) => sg.student_id === row.student_id,
-        );
-        const hasPendingDispute =
-          existingGrade?.dispute &&
-          existingGrade.dispute.status === DisputeStatus.PENDING;
-        if (!hasPendingDispute) {
-          throw new BadRequestException(
-            'Sổ điểm đã khóa. Bạn chỉ được phép cập nhật điểm cho những học sinh có khiếu nại đang chờ xử lý.',
-          );
-        }
-      }
-    }
-
+    // Check deadline TRƯỚC (không cần tx)
     const endDate = assignment.semester.end_date;
     if (endDate && new Date() > endDate) {
       throw new BadRequestException(
@@ -728,6 +699,36 @@ export class GradebookService {
     const frequentScoreCount = assignment.subject.frequent_score_count;
 
     await this.gradebookRepository.prisma.$transaction(async (tx) => {
+      // Re-fetch gradebook TRONG tx để tránh race condition
+      const gradebook = await this.gradebookRepository.upsertGradebookTx(
+        assignmentId,
+        tx,
+      );
+      const isLocked =
+        gradebook.status !== GradebookStatus.DRAFT &&
+        gradebook.status !== GradebookStatus.REJECTED;
+
+      if (isLocked) {
+        const studentGrades = await tx.studentGrade.findMany({
+          where: { gradebook_id: gradebook.id },
+          include: { dispute: true },
+        });
+
+        for (const row of body.students) {
+          const existingGrade = studentGrades.find(
+            (sg) => sg.student_id === row.student_id,
+          );
+          const hasPendingDispute =
+            existingGrade?.dispute &&
+            existingGrade.dispute.status === DisputeStatus.PENDING;
+          if (!hasPendingDispute) {
+            throw new BadRequestException(
+              'Sổ điểm đã khóa. Bạn chỉ được phép cập nhật điểm cho những học sinh có khiếu nại đang chờ xử lý.',
+            );
+          }
+        }
+      }
+
       await this.gradebookRepository.resetFrequentScoreSequence(tx);
 
       const gradeIdMap =
@@ -1278,6 +1279,10 @@ export class GradebookService {
       throw new ForbiddenException('Minh chứng không thuộc về học sinh này');
     }
 
+    await this.gradebookRepository.prisma.media.delete({
+      where: { id: mediaId },
+    });
+
     const publicId = this.mediaService.getPublicId(media.image_url);
     if (publicId) {
       await this.mediaService
@@ -1289,10 +1294,6 @@ export class GradebookService {
           );
         });
     }
-
-    await this.gradebookRepository.prisma.media.delete({
-      where: { id: mediaId },
-    });
 
     this.logger.log(
       `[AUDIT] Deleted proof mediaId=${mediaId} successfully for studentId=${studentId} | assignmentId=${assignmentId} | teacherId=${teacher.id}`,

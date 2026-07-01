@@ -30,8 +30,7 @@ import {
   SubjectAssignmentsResponseDto,
   GetGradebookQueryDto,
   GradebookDataResponseDto,
-  ExportGradebookQueryDto,
-  ImportGradebookQueryDto,
+  GradebookFileQueryDto,
   ImportGradebookResponseDto,
   SaveGradebookDto,
   PreviewImportResponseDto,
@@ -106,7 +105,7 @@ export class GradebookController {
   })
   async exportGradebook(
     @CurrentUser() user: JwtPayload,
-    @Query() query: ExportGradebookQueryDto,
+    @Query() query: GradebookFileQueryDto,
     @Res() res: Response,
   ): Promise<void> {
     this.logger.log(
@@ -119,7 +118,7 @@ export class GradebookController {
     res.set({
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
       'Content-Length': buffer.length,
     });
     res.end(buffer);
@@ -169,7 +168,7 @@ export class GradebookController {
   @Post('import/preview')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: 2 * 1024 * 1024 },
     }),
   )
   @ApiOperation({ summary: 'Xem trước danh sách sheet lớp của file Excel' })
@@ -196,7 +195,7 @@ export class GradebookController {
   @Post('import')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: 2 * 1024 * 1024 },
     }),
   )
   @ApiOperation({ summary: 'Nhập điểm từ file Excel' })
@@ -208,7 +207,7 @@ export class GradebookController {
   async importGradebook(
     @CurrentUser() user: JwtPayload,
     @UploadedFile() file: Express.Multer.File,
-    @Query() query: ImportGradebookQueryDto,
+    @Query() query: GradebookFileQueryDto,
   ): Promise<ImportGradebookResponseDto> {
     this.logger.log(
       `[AUDIT] importGradebook | user_id=${user.sub} | role=${user.role} | file=${file?.originalname}`,
@@ -279,7 +278,7 @@ export class GradebookController {
   @Post(':assignmentId/students/:studentId/proofs')
   @UseInterceptors(
     FilesInterceptor('files', 5, {
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: 2 * 1024 * 1024 },
     }),
   )
   @ApiOperation({ summary: 'Tải lên minh chứng bài thi (nhiều ảnh/PDF)' })

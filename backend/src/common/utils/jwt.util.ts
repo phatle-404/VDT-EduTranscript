@@ -1,5 +1,8 @@
 import * as jwt from 'jsonwebtoken';
+import { Logger } from '@nestjs/common';
 import { UserRole } from '../enums/index.enum';
+
+const logger = new Logger('JwtUtil');
 
 export interface JwtPayload {
   sub: number;
@@ -16,6 +19,9 @@ export function getTokenExpiry(token: string): Date {
   const decoded = jwt.decode(token) as JwtPayload | null;
 
   if (!decoded?.exp) {
+    logger.warn(
+      '[JWT] getTokenExpiry: exp claim missing, using 8h fallback TTL',
+    );
     // Fallback: hết hạn sau 8h từ bây giờ
     const fallback = new Date();
     fallback.setHours(fallback.getHours() + 8);

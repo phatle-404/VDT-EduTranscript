@@ -31,17 +31,6 @@ export interface StudentWithGrades {
 export class GradebookRepository {
   constructor(public readonly prisma: PrismaService) {}
 
-  async findTeacherByUserId(userId: number) {
-    return this.prisma.teacher.findUnique({
-      where: { user_id: userId },
-      select: {
-        id: true,
-        full_name: true,
-        user: { select: { is_active: true } },
-      },
-    });
-  }
-
   async findActiveClassesByTeacher(
     teacherId: number,
     academicYear: string,
@@ -144,6 +133,18 @@ export class GradebookRepository {
     });
   }
 
+  async upsertGradebookTx(assignmentId: number, tx: Prisma.TransactionClient) {
+    return tx.subjectGradebook.upsert({
+      where: { subject_assignment_id: assignmentId },
+      update: {},
+      create: {
+        subject_assignment_id: assignmentId,
+        status: GradebookStatus.DRAFT,
+      },
+      select: { id: true, status: true },
+    });
+  }
+
   async findActiveStudentIdsByClassId(classId: number) {
     const rows = await this.prisma.classStudent.findMany({
       where: { class_id: classId, status: ClassStudentStatus.ACTIVE },
@@ -171,6 +172,45 @@ export class GradebookRepository {
       })),
       skipDuplicates: true,
     });
+  }
+
+  private mapToStudentWithGrades(
+    cs: { student: { id: number; student_code: string; full_name: string; student_grades: any[] } },
+    frequentScoreCount: number,
+  ): StudentWithGrades {
+    const { student_grades, ...student } = cs.student;
+    const grade = student_grades[0];
+    const scores = new Array<number | null>(frequentScoreCount).fill(null);
+
+    if (grade) {
+      for (const fs of grade.frequent_scores as { score_index: number; score_value: number | null; score_proofs: any[] }[]) {
+        if (fs.score_index < frequentScoreCount) {
+          scores[fs.score_index] = fs.score_value;
+        }
+      }
+    }
+
+    const midtermFinalProofs = grade?.score_proofs ?? [];
+    const frequentProofs =
+      grade?.frequent_scores?.flatMap((fs: { score_proofs: any[] }) => fs.score_proofs) ?? [];
+
+    return {
+      student_id: student.id,
+      student_code: student.student_code,
+      full_name: student.full_name,
+      frequent_scores: scores,
+      score_midterm: grade?.score_midterm ?? null,
+      score_final: grade?.score_final ?? null,
+      average_score: grade?.average_score ?? null,
+      remark: grade?.remark ?? null,
+      score_proofs: [...midtermFinalProofs, ...frequentProofs],
+      student_grade_id: grade?.id,
+      is_disputed: !!grade?.dispute,
+      dispute_status: grade?.dispute?.status ?? null,
+      dispute_reason: grade?.dispute?.reason ?? null,
+      dispute_reply: grade?.dispute?.reply ?? null,
+      dispute_id: grade?.dispute?.id ?? null,
+    };
   }
 
   async findStudentsWithGrades(
@@ -218,41 +258,7 @@ export class GradebookRepository {
       take: pageSize,
     });
 
-    return classStudents.map((cs): StudentWithGrades => {
-      const { student_grades, ...student } = cs.student;
-      const grade = student_grades[0];
-      const scores = new Array<number | null>(frequentScoreCount).fill(null);
-
-      if (grade) {
-        for (const fs of grade.frequent_scores) {
-          if (fs.score_index < frequentScoreCount) {
-            scores[fs.score_index] = fs.score_value;
-          }
-        }
-      }
-
-      const midtermFinalProofs = grade?.score_proofs ?? [];
-      const frequentProofs =
-        grade?.frequent_scores.flatMap((fs) => fs.score_proofs) ?? [];
-
-      return {
-        student_id: student.id,
-        student_code: student.student_code,
-        full_name: student.full_name,
-        frequent_scores: scores,
-        score_midterm: grade?.score_midterm ?? null,
-        score_final: grade?.score_final ?? null,
-        average_score: grade?.average_score ?? null,
-        remark: grade?.remark ?? null,
-        score_proofs: [...midtermFinalProofs, ...frequentProofs],
-        student_grade_id: grade?.id,
-        is_disputed: !!grade?.dispute,
-        dispute_status: grade?.dispute?.status ?? null,
-        dispute_reason: grade?.dispute?.reason ?? null,
-        dispute_reply: grade?.dispute?.reply ?? null,
-        dispute_id: grade?.dispute?.id ?? null,
-      };
-    });
+    return classStudents.map(cs => this.mapToStudentWithGrades(cs, frequentScoreCount));
   }
 
   async findAssignmentsForExport(
@@ -335,41 +341,7 @@ export class GradebookRepository {
       orderBy: { student: { student_code: 'asc' } },
     });
 
-    return classStudents.map((cs): StudentWithGrades => {
-      const { student_grades, ...student } = cs.student;
-      const grade = student_grades[0];
-      const scores = new Array<number | null>(frequentScoreCount).fill(null);
-
-      if (grade) {
-        for (const fs of grade.frequent_scores) {
-          if (fs.score_index < frequentScoreCount) {
-            scores[fs.score_index] = fs.score_value;
-          }
-        }
-      }
-
-      const midtermFinalProofs = grade?.score_proofs ?? [];
-      const frequentProofs =
-        grade?.frequent_scores.flatMap((fs) => fs.score_proofs) ?? [];
-
-      return {
-        student_id: student.id,
-        student_code: student.student_code,
-        full_name: student.full_name,
-        frequent_scores: scores,
-        score_midterm: grade?.score_midterm ?? null,
-        score_final: grade?.score_final ?? null,
-        average_score: grade?.average_score ?? null,
-        remark: grade?.remark ?? null,
-        score_proofs: [...midtermFinalProofs, ...frequentProofs],
-        student_grade_id: grade?.id,
-        is_disputed: !!grade?.dispute,
-        dispute_status: grade?.dispute?.status ?? null,
-        dispute_reason: grade?.dispute?.reason ?? null,
-        dispute_reply: grade?.dispute?.reply ?? null,
-        dispute_id: grade?.dispute?.id ?? null,
-      };
-    });
+    return classStudents.map(cs => this.mapToStudentWithGrades(cs, frequentScoreCount));
   }
 
   async findGradebookByAssignmentId(assignmentId: number) {

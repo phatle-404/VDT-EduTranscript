@@ -12,6 +12,7 @@ import {
   EvaluationType,
   RemarkResult,
   DisputeStatus,
+  GradebookStatus,
 } from '@prisma/client';
 import {
   StudentMonitoringRepository,
@@ -116,29 +117,37 @@ export class StudentMonitoringService {
     return Math.round(((hk1Gpa + hk2Gpa * 2) / 3) * 10) / 10;
   }
 
-  private _evaluateRank(scores: number[], remarks: number[]): AcademicRank {
+  private _evaluateRank(
+    scores: number[],
+    remarks: number[],
+    minPassCount: number = 6,
+  ): AcademicRank {
     const allRemarksPass = remarks.every((r) => r === 1);
     const allScoresGe6_5 = scores.every((s) => s >= 6.5);
     const countScoresGe9_0 = scores.filter((s) => s >= 9.0).length;
-    if (allRemarksPass && allScoresGe6_5 && countScoresGe9_0 >= 6) {
+    if (allRemarksPass && allScoresGe6_5 && countScoresGe9_0 >= minPassCount) {
       return AcademicRank.EXCELLENT;
     }
 
     const countScoresGe8_0 = scores.filter((s) => s >= 8.0).length;
-    if (allRemarksPass && allScoresGe6_5 && countScoresGe8_0 >= 6) {
+    if (allRemarksPass && allScoresGe6_5 && countScoresGe8_0 >= minPassCount) {
       return AcademicRank.GOOD;
     }
 
     const allScoresGe5_0 = scores.every((s) => s >= 5.0);
     const countScoresGe6_5 = scores.filter((s) => s >= 6.5).length;
-    if (allRemarksPass && allScoresGe5_0 && countScoresGe6_5 >= 6) {
+    if (allRemarksPass && allScoresGe5_0 && countScoresGe6_5 >= minPassCount) {
       return AcademicRank.FAIR;
     }
 
     const failedRemarksCount = remarks.filter((r) => r === 0).length;
     const countScoresGe5_0 = scores.filter((s) => s >= 5.0).length;
     const noScoreLt3_5 = scores.every((s) => s >= 3.5);
-    if (failedRemarksCount <= 1 && countScoresGe5_0 >= 6 && noScoreLt3_5) {
+    if (
+      failedRemarksCount <= 1 &&
+      countScoresGe5_0 >= minPassCount &&
+      noScoreLt3_5
+    ) {
       return AcademicRank.PASS;
     }
 
@@ -171,21 +180,24 @@ export class StudentMonitoringService {
   private _evaluateYearRank(
     subjects: MonitoringSubjectGradeDto[],
   ): AcademicRank {
-    const yearlyScores = subjects
+    const rawYearlyScores = subjects
       .filter((s) => s.evaluation_type === EvaluationType.SCORE)
       .map((s) => s.yearly.average_score);
-    const yearlyRemarks = subjects
+    const rawYearlyRemarks = subjects
       .filter((s) => s.evaluation_type === EvaluationType.REMARK)
-      .map((s) => (s.yearly.average_score === RemarkResult.PASS ? 1 : 0));
+      .map((s) => s.yearly.average_score);
 
     if (
-      yearlyScores.some((val) => val === null) ||
-      yearlyRemarks.some(() => false)
+      rawYearlyScores.some((val) => val === null) ||
+      rawYearlyRemarks.some((val) => val === null)
     ) {
       return AcademicRank.FAIL;
     }
 
-    const scores = yearlyScores as number[];
+    const scores = rawYearlyScores as number[];
+    const yearlyRemarks = (rawYearlyRemarks as (RemarkResult | null)[]).map(
+      (r) => (r === RemarkResult.PASS ? 1 : 0),
+    );
     return this._evaluateRank(scores, yearlyRemarks);
   }
 
@@ -660,6 +672,13 @@ export class StudentMonitoringService {
       throw new ConflictException('Khiếu nại cho môn học này đã được tạo.');
     }
 
+    const gradebookStatus = studentGrade.gradebook.status;
+    if (gradebookStatus === GradebookStatus.APPROVED) {
+      throw new BadRequestException(
+        'Sổ điểm đã được duyệt, không thể gửi khiếu nại.',
+      );
+    }
+
     await this.monitoringRepository.createDispute(
       body.student_grade_id,
       body.reason,
@@ -912,7 +931,7 @@ export class StudentMonitoringService {
     if (!semester) return map;
 
     const assignments =
-      await this.monitoringRepository.findSubjectAssignmentsByClassAndSemesterWithSubject(
+      await this.monitoringRepository.findSubjectAssignmentsByClassAndSemester(
         classId,
         semester.id,
       );

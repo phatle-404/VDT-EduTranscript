@@ -32,14 +32,10 @@ export function calculateAverageScore(
     total += s;
     count++;
   }
-  if (midterm !== null) {
-    total += midterm * MIDTERM_WEIGHT;
-    count += MIDTERM_WEIGHT;
-  }
-  if (final !== null) {
-    total += final * FINAL_WEIGHT;
-    count += FINAL_WEIGHT;
-  }
+  total += (midterm as number) * MIDTERM_WEIGHT;
+  count += MIDTERM_WEIGHT;
+  total += (final as number) * FINAL_WEIGHT;
+  count += FINAL_WEIGHT;
 
   return count > 0 ? Math.round((total / count) * 10) / 10 : null;
 }

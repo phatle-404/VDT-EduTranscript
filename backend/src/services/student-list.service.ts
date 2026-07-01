@@ -52,11 +52,6 @@ import { MAX_IMPORT_ROWS } from '../common/constants';
 @Injectable()
 export class StudentListService {
   private readonly logger = new Logger(StudentListService.name);
-  private readonly idempotencyCache = new Map<
-    string,
-    CreateStudentResponseDto
-  >();
-  private readonly importFileHashCache = new Set<string>();
 
   constructor(
     private readonly studentListRepository: StudentListRepository,
@@ -235,8 +230,9 @@ export class StudentListService {
   private generateRandomString(length: number, charset: string): string {
     let result = '';
     const charactersLength = charset.length;
+    const randomBytes = crypto.randomBytes(length);
     for (let i = 0; i < length; i++) {
-      result += charset.charAt(Math.floor(Math.random() * charactersLength));
+      result += charset.charAt(randomBytes[i] % charactersLength);
     }
     return result;
   }
@@ -390,12 +386,7 @@ export class StudentListService {
   async addStudent(
     userId: number,
     dto: CreateStudentDto,
-    idempotencyKey?: string,
   ): Promise<CreateStudentResponseDto> {
-    if (idempotencyKey && this.idempotencyCache.has(idempotencyKey)) {
-      return this.idempotencyCache.get(idempotencyKey)!;
-    }
-
     const start = Date.now();
     this.logger.log(`[AUDIT] addStudent | user_id=${userId}`);
 
@@ -412,14 +403,6 @@ export class StudentListService {
       message: 'Thêm học sinh mới và khởi tạo tài khoản thành công.',
       data: result,
     };
-
-    if (idempotencyKey) {
-      this.idempotencyCache.set(idempotencyKey, responseDto);
-      setTimeout(
-        () => this.idempotencyCache.delete(idempotencyKey),
-        24 * 60 * 60 * 1000,
-      );
-    }
 
     this.logger.log(
       `[AUDIT] addStudent complete | elapsed=${Date.now() - start}ms`,
@@ -438,15 +421,13 @@ export class StudentListService {
     const assignments =
       await this.sharedRepository.findActiveHomeroomAssignments(teacher.id);
 
-    let className = '10A1';
-    let academicYearName = '2025-2026';
-    let classId = 0;
-
-    if (assignments.length > 0) {
-      className = assignments[0].class.name;
-      academicYearName = assignments[0].semester.academic_year.name;
-      classId = assignments[0].class.id;
+    if (assignments.length === 0) {
+      throw new NotFoundException('Bạn chưa được phân công chủ nhiệm lớp nào');
     }
+
+    const className = assignments[0].class.name;
+    const academicYearName = assignments[0].semester.academic_year.name;
+    const classId = assignments[0].class.id;
 
     let mappedStudents: ExistingStudentTemplateData[] = [];
 
@@ -510,22 +491,6 @@ export class StudentListService {
     this.logger.log(
       `[AUDIT] importStudents | user_id=${userId} | mode=${importMode}`,
     );
-
-    const fileHash = crypto
-      .createHash('sha256')
-      .update(fileBuffer)
-      .digest('hex');
-
-    if (this.importFileHashCache.has(fileHash)) {
-      throw new BadRequestException(
-        'File Excel đang được xử lý hoặc đã được nhập thành công cách đây ít phút. Vui lòng không gửi yêu cầu trùng lặp.',
-      );
-    }
-
-    this.importFileHashCache.add(fileHash);
-    setTimeout(() => {
-      this.importFileHashCache.delete(fileHash);
-    }, 120000);
 
     const teacher =
       await this.teacherContextService.teacherHelper.resolveActiveTeacher(

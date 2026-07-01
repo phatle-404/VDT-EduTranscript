@@ -4,7 +4,6 @@ import {
   Post,
   Patch,
   Body,
-  Headers,
   Res,
   Logger,
   Query,
@@ -127,12 +126,11 @@ export class StudentListController {
   async addStudent(
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateStudentDto,
-    @Headers('x-idempotency-key') idempotencyKey?: string,
   ): Promise<CreateStudentResponseDto> {
     this.logger.log(
       `[AUDIT] addStudent | user_id=${user.sub} | role=${user.role}`,
     );
-    return this.studentListService.addStudent(user.sub, dto, idempotencyKey);
+    return this.studentListService.addStudent(user.sub, dto);
   }
 
   @ApiBearerAuth()
@@ -158,7 +156,10 @@ export class StudentListController {
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    );
     res.send(buffer);
   }
 

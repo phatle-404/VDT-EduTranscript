@@ -160,6 +160,12 @@ export class StudentMonitoringRepository {
     });
   }
 
+  async countDisputesByStudentGradeIds(studentGradeIds: number[]) {
+    return this.prisma.gradeDispute.count({
+      where: { student_grade_id: { in: studentGradeIds } },
+    });
+  }
+
   async verifyTerm(
     studentId: number,
     classId: number,
@@ -306,10 +312,8 @@ export class StudentMonitoringRepository {
     semesterId: number,
   ) {
     return this.prisma.subjectAssignment.findMany({
-      where: {
-        class_id: classId,
-        semester_id: semesterId,
-      },
+      where: { class_id: classId, semester_id: semesterId },
+      include: { subject: true },
     });
   }
 
@@ -355,16 +359,6 @@ export class StudentMonitoringRepository {
           },
         },
       },
-    });
-  }
-
-  async findSubjectAssignmentsByClassAndSemesterWithSubject(
-    classId: number,
-    semesterId: number,
-  ) {
-    return this.prisma.subjectAssignment.findMany({
-      where: { class_id: classId, semester_id: semesterId },
-      include: { subject: true },
     });
   }
 
