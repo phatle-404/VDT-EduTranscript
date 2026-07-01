@@ -6,6 +6,7 @@
 
 #Agents
 .agents/
+.agent/
 
 #Node_Modules
 node_modules
@@ -13,12 +14,23 @@ node_modules
 #VSCode
 .vscode/
 
-.mcp.json
-AGENTS.md
-GEMINI.md
-mitm_custom_script_ag.py
-opencode.json
-
+#Claude
 .claude/
 
+#OpenSpec
+openspec/
+
+#Plan
+plan.md
+
+#OpenCode
 .opencode/
+opencode.json
+
+#CodeGraph
+GEMINI.md
+AGENTS.md
+.mcp.json
+
+#Skills
+skills-lock.json
