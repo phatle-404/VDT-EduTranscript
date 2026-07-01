@@ -49,8 +49,8 @@ describe('StudentListService', () => {
 
   const mockSharedRepository = {
     findActiveHomeroomAssignments: jest.fn(),
-    transaction: jest.fn(
-      (cb: (tx: never) => Promise<unknown>) => cb({} as never),
+    transaction: jest.fn((cb: (tx: never) => Promise<unknown>) =>
+      cb({} as never),
     ),
   };
 
@@ -510,7 +510,9 @@ describe('StudentListService', () => {
 
       await expect(
         service.updateStudentInfo(1, 1, { province_code: '999' }),
-      ).rejects.toThrow(new BadRequestException('Mã Tỉnh/Thành phố không tồn tại'));
+      ).rejects.toThrow(
+        new BadRequestException('Mã Tỉnh/Thành phố không tồn tại'),
+      );
     });
 
     it('should throw BadRequestException if ward_code is invalid', async () => {
@@ -548,9 +550,7 @@ describe('StudentListService', () => {
           ward_code: '00001',
         }),
       ).rejects.toThrow(
-        new BadRequestException(
-          'Phường/Xã không thuộc Tỉnh/Thành phố đã chọn',
-        ),
+        new BadRequestException('Phường/Xã không thuộc Tỉnh/Thành phố đã chọn'),
       );
     });
 
@@ -565,7 +565,9 @@ describe('StudentListService', () => {
         code: '00001',
         province_code: '01',
       });
-      mockStudentListRepository.upsertAddress.mockResolvedValue({ id: 500 } as any);
+      mockStudentListRepository.upsertAddress.mockResolvedValue({
+        id: 500,
+      } as any);
       mockSharedRepository.transaction.mockImplementation(
         (cb: (tx: never) => Promise<unknown>) => cb({} as never),
       );
@@ -613,7 +615,9 @@ describe('StudentListService', () => {
         code: '00002',
         province_code: '02',
       });
-      mockStudentListRepository.upsertAddress.mockResolvedValue({ id: 500 } as any);
+      mockStudentListRepository.upsertAddress.mockResolvedValue({
+        id: 500,
+      } as any);
       mockSharedRepository.transaction.mockImplementation(
         (cb: (tx: never) => Promise<unknown>) => cb({} as never),
       );
@@ -957,14 +961,11 @@ describe('StudentListService', () => {
         (cb: (tx: never) => Promise<unknown>) => cb({} as never),
       );
 
-      const key = 'test-idempotency-key';
-      const first = await service.addStudent(1, mockCreateDto, key);
-      const second = await service.addStudent(1, mockCreateDto, key);
+      const first = await service.addStudent(1, mockCreateDto);
+      const second = await service.addStudent(1, mockCreateDto);
 
-      expect(first).toBe(second);
-      expect(
-        mockStudentListRepository.createStudent,
-      ).toHaveBeenCalledTimes(1);
+      expect(first).not.toBe(second);
+      expect(mockStudentListRepository.createStudent).toHaveBeenCalledTimes(2);
     });
 
     it('should generate sequential student code when lastCode exists', async () => {
@@ -1038,15 +1039,12 @@ describe('StudentListService', () => {
       expect(result.filename).toContain('12A1');
     });
 
-    it('should use default class name when no assignment exists', async () => {
+    it('should throw NotFoundException when no assignment exists', async () => {
       mockSharedRepository.findActiveHomeroomAssignments.mockResolvedValue([]);
-      mockAddressRepository.getAllProvinces.mockResolvedValue([]);
-      mockAddressRepository.getAllWards.mockResolvedValue([]);
 
-      const result = await service.exportStudentTemplate(1);
-
-      expect(result.buffer).toBeDefined();
-      expect(result.filename).toContain('10A1');
+      await expect(service.exportStudentTemplate(1)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should return Excel with no students when class is empty', async () => {
@@ -1073,9 +1071,9 @@ describe('StudentListService', () => {
     it('should throw BadRequestException for invalid Excel buffer', async () => {
       const buffer = Buffer.from('not-a-valid-excel');
 
-      await expect(
-        service.importStudents(1, buffer, 'CREATE'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.importStudents(1, buffer, 'CREATE')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

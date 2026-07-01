@@ -346,7 +346,11 @@ describe('StudentMonitoringService', () => {
         is_verified: false,
       });
 
-      const result = await service.getStudentTermDetail(1, 1, SemesterName.SEMESTER_1);
+      const result = await service.getStudentTermDetail(
+        1,
+        1,
+        SemesterName.SEMESTER_1,
+      );
 
       expect(result.student_id).toBe(1);
       expect(result.is_verified).toBe(false);
@@ -383,7 +387,11 @@ describe('StudentMonitoringService', () => {
       mockRepo.findStudentTermDetail.mockResolvedValue([]);
       mockRepo.findStudentTermSummaryByClass.mockResolvedValue(null);
 
-      const result = await service.getStudentTermDetail(1, 1, SemesterName.SEMESTER_1);
+      const result = await service.getStudentTermDetail(
+        1,
+        1,
+        SemesterName.SEMESTER_1,
+      );
 
       expect(result.subjects).toHaveLength(0);
       expect(result.is_verified).toBe(false);
@@ -604,7 +612,10 @@ describe('StudentMonitoringService', () => {
       mockRepo.findActiveStudentInClass.mockResolvedValue(null);
 
       await expect(
-        service.verifyTerm(1, { student_id: 999, term: SemesterName.SEMESTER_1 }),
+        service.verifyTerm(1, {
+          student_id: 999,
+          term: SemesterName.SEMESTER_1,
+        }),
       ).rejects.toThrow(ForbiddenException);
     });
 

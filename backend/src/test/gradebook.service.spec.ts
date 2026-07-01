@@ -13,7 +13,6 @@ import {
   EvaluationType,
   ProofType,
   MediaType,
-  DisputeStatus,
 } from '@prisma/client';
 import {
   buildGradebookExcelTemplate,
@@ -32,7 +31,8 @@ describe('GradebookService', () => {
     findActiveClassesByTeacher: jest.fn(),
     findSubjectAssignments: jest.fn(),
     findAssignmentById: jest.fn(),
-    upsertGradebook: jest.fn(),
+    upsertGradebook: jest.fn().mockResolvedValue({ id: 1, status: 'DRAFT' }),
+    upsertGradebookTx: jest.fn().mockResolvedValue({ id: 1, status: 'DRAFT' }),
     findActiveStudentIdsByClassId: jest.fn(),
     findStudentGradeIdsByGradebookId: jest.fn(),
     createEmptyStudentGrades: jest.fn(),
@@ -747,11 +747,21 @@ describe('GradebookService', () => {
         id: 100,
         status: GradebookStatus.PENDING,
       });
-      mockGradebookRepository.prisma.studentGrade.findMany.mockResolvedValue([]);
+      mockGradebookRepository.prisma.studentGrade.findMany.mockResolvedValue(
+        [],
+      );
 
       await expect(
         service.saveGradebookData(1, 10, {
-          students: [{ student_id: 5, frequent_scores: [8, 9, 7], score_midterm: 8, score_final: 9 }],
+          students: [
+            {
+              student_id: 5,
+              frequent_scores: [8, 9, 7],
+              score_midterm: 8,
+              score_final: 9,
+              remark: null,
+            },
+          ],
         }),
       ).rejects.toThrow(BadRequestException);
     });
@@ -888,9 +898,7 @@ describe('GradebookService', () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(
         mockAssignment,
       );
-      mockGradebookRepository.upsertGradebook.mockResolvedValue(
-        mockGradebook,
-      );
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
       mockGradebookRepository.prisma.studentGrade.findFirst.mockResolvedValue({
         id: 500,
       });
@@ -907,9 +915,15 @@ describe('GradebookService', () => {
         uploaded_at: new Date(),
       });
 
-      const result = await service.uploadScoreProofs(1, 10, 101, {
-        proof_type: ProofType.MIDTERM,
-      }, mockFiles);
+      const result = await service.uploadScoreProofs(
+        1,
+        10,
+        101,
+        {
+          proof_type: ProofType.MIDTERM,
+        },
+        mockFiles,
+      );
 
       expect(result).toHaveLength(1);
       expect(result[0].image_url).toBe('https://cloudinary.com/proof.jpg');
@@ -919,9 +933,15 @@ describe('GradebookService', () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(null);
 
       await expect(
-        service.uploadScoreProofs(1, 999, 101, {
-          proof_type: ProofType.MIDTERM,
-        }, mockFiles),
+        service.uploadScoreProofs(
+          1,
+          999,
+          101,
+          {
+            proof_type: ProofType.MIDTERM,
+          },
+          mockFiles,
+        ),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -932,9 +952,15 @@ describe('GradebookService', () => {
       );
 
       await expect(
-        service.uploadScoreProofs(1, 10, 101, {
-          proof_type: ProofType.MIDTERM,
-        }, mockFiles),
+        service.uploadScoreProofs(
+          1,
+          10,
+          101,
+          {
+            proof_type: ProofType.MIDTERM,
+          },
+          mockFiles,
+        ),
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -949,9 +975,15 @@ describe('GradebookService', () => {
       });
 
       await expect(
-        service.uploadScoreProofs(1, 10, 101, {
-          proof_type: ProofType.MIDTERM,
-        }, mockFiles),
+        service.uploadScoreProofs(
+          1,
+          10,
+          101,
+          {
+            proof_type: ProofType.MIDTERM,
+          },
+          mockFiles,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -960,17 +992,21 @@ describe('GradebookService', () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(
         mockAssignment,
       );
-      mockGradebookRepository.upsertGradebook.mockResolvedValue(
-        mockGradebook,
-      );
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
       mockGradebookRepository.prisma.studentGrade.findFirst.mockResolvedValue(
         null,
       );
 
       await expect(
-        service.uploadScoreProofs(1, 10, 101, {
-          proof_type: ProofType.MIDTERM,
-        }, mockFiles),
+        service.uploadScoreProofs(
+          1,
+          10,
+          101,
+          {
+            proof_type: ProofType.MIDTERM,
+          },
+          mockFiles,
+        ),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -991,9 +1027,7 @@ describe('GradebookService', () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(
         mockAssignment,
       );
-      mockGradebookRepository.upsertGradebook.mockResolvedValue(
-        mockGradebook,
-      );
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
       mockGradebookRepository.prisma.media.findUnique.mockResolvedValue({
         id: 600,
         image_url: 'https://cloudinary.com/proof.jpg',
@@ -1018,9 +1052,9 @@ describe('GradebookService', () => {
     it('should throw NotFoundException when assignment not found', async () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(null);
 
-      await expect(
-        service.deleteScoreProof(1, 999, 101, 600),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteScoreProof(1, 999, 101, 600)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw ForbiddenException when teacher does not own assignment', async () => {
@@ -1029,9 +1063,9 @@ describe('GradebookService', () => {
         mockAssignment,
       );
 
-      await expect(
-        service.deleteScoreProof(1, 10, 101, 600),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.deleteScoreProof(1, 10, 101, 600)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('should throw NotFoundException when media not found', async () => {
@@ -1039,14 +1073,12 @@ describe('GradebookService', () => {
       mockGradebookRepository.findAssignmentById.mockResolvedValue(
         mockAssignment,
       );
-      mockGradebookRepository.upsertGradebook.mockResolvedValue(
-        mockGradebook,
-      );
+      mockGradebookRepository.upsertGradebook.mockResolvedValue(mockGradebook);
       mockGradebookRepository.prisma.media.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.deleteScoreProof(1, 10, 101, 999),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteScoreProof(1, 10, 101, 999)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException when gradebook is PENDING', async () => {
@@ -1059,9 +1091,9 @@ describe('GradebookService', () => {
         status: GradebookStatus.PENDING,
       });
 
-      await expect(
-        service.deleteScoreProof(1, 10, 101, 600),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.deleteScoreProof(1, 10, 101, 600)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -1073,6 +1105,7 @@ describe('GradebookService', () => {
 
       await expect(
         service.exportGradebook(1, {
+          subject_id: 1,
           academic_year: '2025-2026',
           semester: SemesterName.SEMESTER_1,
         }),
