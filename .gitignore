@@ -34,3 +34,9 @@ AGENTS.md
 
 #Skills
 skills-lock.json
+
+#Backup & Seed Data
+backend/backup_data.json
+backend/scripts/
+*seed*.sql
+*backup*.json
