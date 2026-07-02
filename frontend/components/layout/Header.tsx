@@ -4,11 +4,7 @@ import * as React from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { User, LogOut, ChevronDown, Bell } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +26,8 @@ export default function Header() {
         name: "Đang tải...",
         email: "email@school.edu.vn",
         role: "Người dùng",
-        avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
+        avatarUrl:
+          "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
       };
     }
 
@@ -43,7 +40,8 @@ export default function Header() {
       name: user.full_name || user.username,
       email: `${user.username}@school.edu.vn`,
       role: roleDisplay,
-      avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
+      avatarUrl:
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
     };
   }, [user]);
 
@@ -91,12 +89,19 @@ export default function Header() {
             </div>
             <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded border border-border bg-card p-1 shadow-md">
+          <DropdownMenuContent
+            align="end"
+            className="w-56 rounded border border-border bg-card p-1 shadow-md"
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2 py-1.5 text-xs">
                 <div className="flex flex-col">
-                  <span className="font-bold text-foreground">{userInfo.name}</span>
-                  <span className="text-[10px] text-muted-foreground font-normal mt-0.5">{userInfo.email}</span>
+                  <span className="font-bold text-foreground">
+                    {userInfo.name}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-normal mt-0.5">
+                    {userInfo.email}
+                  </span>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>

@@ -50,86 +50,86 @@
 
 :root {
   /* 60% Nền chính & Nền thẻ */
-  --background: #F9FAF9;
-  --foreground: #242D2A;
-  --card: #FFFFFF;
-  --card-foreground: #242D2A;
-  --popover: #FFFFFF;
-  --popover-foreground: #242D2A;
-  
+  --background: #f9faf9;
+  --foreground: #242d2a;
+  --card: #ffffff;
+  --card-foreground: #242d2a;
+  --popover: #ffffff;
+  --popover-foreground: #242d2a;
+
   /* 10% Điểm nhấn thương hiệu (Academic Pine) */
-  --primary: #1B4332;
-  --primary-foreground: #F4F7F5;
-  
+  --primary: #1b4332;
+  --primary-foreground: #f4f7f5;
+
   /* 30% Khu vực bổ trợ & Hover */
-  --secondary: #EFF2EF;
-  --secondary-foreground: #1B4332;
-  --muted: #EFF2EF;
-  --muted-foreground: #6B7570;
-  --accent: #E7EFEB;
-  --accent-foreground: #1B4332;
-  
+  --secondary: #eff2ef;
+  --secondary-foreground: #1b4332;
+  --muted: #eff2ef;
+  --muted-foreground: #6b7570;
+  --accent: #e7efeb;
+  --accent-foreground: #1b4332;
+
   /* Trạng thái hệ thống */
-  --destructive: #C63A2F;
-  --destructive-foreground: #FFFFFF;
-  --border: #E1E5E2;
-  --input: #E1E5E2;
-  --ring: #1B4332;
-  
+  --destructive: #c63a2f;
+  --destructive-foreground: #ffffff;
+  --border: #e1e5e2;
+  --input: #e1e5e2;
+  --ring: #1b4332;
+
   /* Thẻ màu biểu đồ */
-  --chart-1: #1B4332;
-  --chart-2: #4F9B6D;
-  --chart-3: #B57A38;
-  --chart-4: #C63A2F;
-  --chart-5: #6B7570;
-  
+  --chart-1: #1b4332;
+  --chart-2: #4f9b6d;
+  --chart-3: #b57a38;
+  --chart-4: #c63a2f;
+  --chart-5: #6b7570;
+
   /* Bo góc thiết kế */
   --radius: 0.25rem; /* 4px bo góc tạo cấu trúc chắc chắn */
 
   /* Thanh Sidebar */
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #242D2A;
-  --sidebar-primary: #1B4332;
-  --sidebar-primary-foreground: #F4F7F5;
-  --sidebar-accent: #E7EFEB;
-  --sidebar-accent-foreground: #1B4332;
-  --sidebar-border: #E1E5E2;
-  --sidebar-ring: #1B4332;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #242d2a;
+  --sidebar-primary: #1b4332;
+  --sidebar-primary-foreground: #f4f7f5;
+  --sidebar-accent: #e7efeb;
+  --sidebar-accent-foreground: #1b4332;
+  --sidebar-border: #e1e5e2;
+  --sidebar-ring: #1b4332;
 }
 
 .dark {
-  --background: #1C1C1C;
-  --foreground: #FAFAFA;
+  --background: #1c1c1c;
+  --foreground: #fafafa;
   --card: #262626;
-  --card-foreground: #FAFAFA;
+  --card-foreground: #fafafa;
   --popover: #262626;
-  --popover-foreground: #FAFAFA;
-  --primary: #E5E5E5;
+  --popover-foreground: #fafafa;
+  --primary: #e5e5e5;
   --primary-foreground: #262626;
   --secondary: #333333;
-  --secondary-foreground: #FAFAFA;
+  --secondary-foreground: #fafafa;
   --muted: #333333;
-  --muted-foreground: #B3B3B3;
+  --muted-foreground: #b3b3b3;
   --accent: #333333;
-  --accent-foreground: #FAFAFA;
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.15);
-  --ring: #8C8C8C;
-  --chart-1: #4F9B6D;
-  --chart-2: #1B4332;
-  --chart-3: #B57A38;
-  --chart-4: #C63A2F;
-  --chart-5: #FAFAFA;
+  --ring: #8c8c8c;
+  --chart-1: #4f9b6d;
+  --chart-2: #1b4332;
+  --chart-3: #b57a38;
+  --chart-4: #c63a2f;
+  --chart-5: #fafafa;
   --sidebar: #262626;
-  --sidebar-foreground: #FAFAFA;
-  --sidebar-primary: #4F9B6D;
-  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #4f9b6d;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #333333;
-  --sidebar-accent-foreground: #FAFAFA;
+  --sidebar-accent-foreground: #fafafa;
   --sidebar-border: rgba(255, 255, 255, 0.1);
-  --sidebar-ring: #8C8C8C;
+  --sidebar-ring: #8c8c8c;
 }
 
 @layer base {
@@ -173,7 +173,7 @@
 }
 
 .hover-spotlight::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-left: 2px solid var(--primary);
@@ -187,8 +187,12 @@
 }
 
 @keyframes lineGrow {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .active-tab-line {

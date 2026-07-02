@@ -26,13 +26,27 @@ import {
   ComboboxEmpty,
 } from "@/components/ui/combobox";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Gender } from "@/enums/gender";
-import { Ethnicity, getEthnicityLabel, getAllEthnicities } from "@/enums/ethnicity";
+import {
+  Ethnicity,
+  getEthnicityLabel,
+  getAllEthnicities,
+} from "@/enums/ethnicity";
 import { studentSchema, StudentFormData } from "@/schemas/student";
 import { studentService, addressService } from "@/services";
-import { StudentDetail, UpdateStudentRequest, CreateStudentRequest, Province, Ward } from "@/types";
+import {
+  StudentDetail,
+  UpdateStudentRequest,
+  CreateStudentRequest,
+  Province,
+  Ward,
+} from "@/types";
 
 interface StudentEditFormProps {
   student?: StudentDetail;
@@ -54,7 +68,12 @@ export default function StudentEditForm({
   const [isPending, startTransition] = useTransition();
 
   // Form states
-  const [formData, setFormData] = React.useState<Omit<StudentFormData, "date_of_birth" | "ethnicity"> & { date_of_birth: Date | undefined; ethnicity: Ethnicity | undefined }>({
+  const [formData, setFormData] = React.useState<
+    Omit<StudentFormData, "date_of_birth" | "ethnicity"> & {
+      date_of_birth: Date | undefined;
+      ethnicity: Ethnicity | undefined;
+    }
+  >({
     full_name: "",
     gender: Gender.MALE,
     date_of_birth: undefined,
@@ -68,7 +87,9 @@ export default function StudentEditForm({
     street: "",
   });
 
-  const [errors, setErrors] = React.useState<Partial<Record<keyof StudentFormData, string>>>({});
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof StudentFormData, string>>
+  >({});
   const [datePickerOpen, setDatePickerOpen] = React.useState(false);
 
   // Address states
@@ -83,7 +104,6 @@ export default function StudentEditForm({
 
   const [openProvince, setOpenProvince] = React.useState(false);
   const [openWard, setOpenWard] = React.useState(false);
-
 
   // Ethnicity states
   const [ethnicitySearch, setEthnicitySearch] = React.useState("");
@@ -115,7 +135,9 @@ export default function StudentEditForm({
         return;
       }
 
-      const dob = student.date_of_birth ? new Date(student.date_of_birth) : undefined;
+      const dob = student.date_of_birth
+        ? new Date(student.date_of_birth)
+        : undefined;
       const gender = student.gender || Gender.MALE;
       const ethnicity = (student.ethnicity as Ethnicity) || Ethnicity.KINH;
       const phone = student.phone || "";
@@ -145,7 +167,6 @@ export default function StudentEditForm({
 
     return () => clearTimeout(timer);
   }, [student, mode]);
-
 
   // Load provinces list
   React.useEffect(() => {
@@ -180,7 +201,6 @@ export default function StudentEditForm({
     fetchWards();
   }, [selectedProvinceCode]);
 
-
   // Sync address from student data once provinces are loaded
   React.useEffect(() => {
     if (provinces.length === 0 || !student || mode === "add") return;
@@ -191,7 +211,7 @@ export default function StudentEditForm({
         const wardCode = student.ward_code || "";
 
         const matchedProv = provinces.find(
-          (p) => String(p.code) === String(provCode)
+          (p) => String(p.code) === String(provCode),
         );
         if (matchedProv) {
           setSelectedProvinceCode(String(matchedProv.code));
@@ -201,7 +221,7 @@ export default function StudentEditForm({
           setWards(listWard || []);
 
           const matchedWard = listWard.find(
-            (w) => String(w.code) === String(wardCode)
+            (w) => String(w.code) === String(wardCode),
           );
           if (matchedWard) {
             setSelectedWardCode(String(matchedWard.code));
@@ -216,23 +236,22 @@ export default function StudentEditForm({
     syncAddress();
   }, [student, provinces, mode]);
 
-
   // Autocomplete filtering
   const filteredProvinces = React.useMemo(() => {
     return provinces.filter((p) =>
-      p.name.toLowerCase().includes(provinceSearch.toLowerCase())
+      p.name.toLowerCase().includes(provinceSearch.toLowerCase()),
     );
   }, [provinces, provinceSearch]);
 
   const filteredWards = React.useMemo(() => {
     return wards.filter((w) =>
-      w.name.toLowerCase().includes(wardSearch.toLowerCase())
+      w.name.toLowerCase().includes(wardSearch.toLowerCase()),
     );
   }, [wards, wardSearch]);
 
   const filteredEthnicities = React.useMemo(() => {
     return getAllEthnicities().filter((eth) =>
-      eth.label.toLowerCase().includes(ethnicitySearch.toLowerCase())
+      eth.label.toLowerCase().includes(ethnicitySearch.toLowerCase()),
     );
   }, [ethnicitySearch]);
 
@@ -313,7 +332,8 @@ export default function StudentEditForm({
     ];
     if (
       allowedKeys.includes(e.key) ||
-      (e.ctrlKey === true && ["a", "c", "v", "x"].includes(e.key.toLowerCase())) ||
+      (e.ctrlKey === true &&
+        ["a", "c", "v", "x"].includes(e.key.toLowerCase())) ||
       (e.metaKey === true && ["a", "c", "v", "x"].includes(e.key.toLowerCase()))
     ) {
       return;
@@ -337,7 +357,9 @@ export default function StudentEditForm({
         fieldErrors[path] = issue.message;
       });
       setErrors(fieldErrors);
-      toast.error("Vui lòng kiểm tra lại thông tin bị thiếu hoặc sai định dạng!");
+      toast.error(
+        "Vui lòng kiểm tra lại thông tin bị thiếu hoặc sai định dạng!",
+      );
       return;
     }
 
@@ -347,7 +369,9 @@ export default function StudentEditForm({
           const payload: CreateStudentRequest = {
             full_name: formData.full_name,
             gender: formData.gender,
-            date_of_birth: formData.date_of_birth ? format(formData.date_of_birth, "yyyy-MM-dd") : undefined,
+            date_of_birth: formData.date_of_birth
+              ? format(formData.date_of_birth, "yyyy-MM-dd")
+              : undefined,
             ethnicity: formData.ethnicity || undefined,
             phone: formData.phone || undefined,
             national_id: formData.national_id || undefined,
@@ -361,12 +385,17 @@ export default function StudentEditForm({
           const addPromise = studentService.addStudent(payload);
           toast.promise(addPromise, {
             loading: "Đang thêm học sinh mới...",
-            success: (res) => res.message || `Đã thêm thành công học sinh ${formData.full_name}!`,
+            success: (res) =>
+              res.message ||
+              `Đã thêm thành công học sinh ${formData.full_name}!`,
             error: (err: unknown) => {
               const errorWithResponse = err as {
                 response?: { data?: { message?: string } };
               };
-              return errorWithResponse.response?.data?.message || "Đã xảy ra lỗi khi thêm học sinh.";
+              return (
+                errorWithResponse.response?.data?.message ||
+                "Đã xảy ra lỗi khi thêm học sinh."
+              );
             },
           });
           await addPromise;
@@ -374,7 +403,9 @@ export default function StudentEditForm({
           const payload: UpdateStudentRequest = {
             full_name: formData.full_name,
             gender: formData.gender,
-            date_of_birth: formData.date_of_birth ? format(formData.date_of_birth, "yyyy-MM-dd") : null,
+            date_of_birth: formData.date_of_birth
+              ? format(formData.date_of_birth, "yyyy-MM-dd")
+              : null,
             ethnicity: formData.ethnicity || null,
             phone: formData.phone || null,
             national_id: formData.national_id || null,
@@ -386,7 +417,10 @@ export default function StudentEditForm({
           };
 
           if (!student) return;
-          const updatePromise = studentService.updateStudent(student.class_student_id, payload);
+          const updatePromise = studentService.updateStudent(
+            student.class_student_id,
+            payload,
+          );
           toast.promise(updatePromise, {
             loading: "Đang lưu thay đổi...",
             success: `Đã cập nhật thành công hồ sơ của học sinh ${formData.full_name}!`,
@@ -394,14 +428,20 @@ export default function StudentEditForm({
               const errorWithResponse = err as {
                 response?: { data?: { message?: string } };
               };
-              return errorWithResponse.response?.data?.message || "Đã xảy ra lỗi khi cập nhật thông tin.";
+              return (
+                errorWithResponse.response?.data?.message ||
+                "Đã xảy ra lỗi khi cập nhật thông tin."
+              );
             },
           });
           await updatePromise;
         }
         onSuccess();
       } catch (err) {
-        console.error(mode === "add" ? "Lỗi thêm học sinh:" : "Lỗi cập nhật học sinh:", err);
+        console.error(
+          mode === "add" ? "Lỗi thêm học sinh:" : "Lỗi cập nhật học sinh:",
+          err,
+        );
       }
     });
   };
@@ -417,7 +457,12 @@ export default function StudentEditForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="full_name" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Họ và tên *</Label>
+          <Label
+            htmlFor="full_name"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+          >
+            Họ và tên *
+          </Label>
           <Input
             id="full_name"
             value={formData.full_name}
@@ -427,15 +472,22 @@ export default function StudentEditForm({
             }}
             className={cn(
               "h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium",
-              errors.full_name && "border-destructive focus-visible:ring-destructive"
+              errors.full_name &&
+                "border-destructive focus-visible:ring-destructive",
             )}
             placeholder="Nhập họ và tên học sinh"
           />
-          {errors.full_name && <p className="text-[10px] text-destructive font-semibold">{errors.full_name}</p>}
+          {errors.full_name && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.full_name}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1.5">Giới tính *</Label>
+          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1.5">
+            Giới tính *
+          </Label>
           <RadioGroup
             value={formData.gender}
             onValueChange={(val) => {
@@ -446,37 +498,59 @@ export default function StudentEditForm({
           >
             <div className="flex items-center gap-1.5">
               <RadioGroupItem value={Gender.MALE} id="edit-gender-male" />
-              <Label htmlFor="edit-gender-male" className="text-xs font-semibold cursor-pointer">Nam</Label>
+              <Label
+                htmlFor="edit-gender-male"
+                className="text-xs font-semibold cursor-pointer"
+              >
+                Nam
+              </Label>
             </div>
             <div className="flex items-center gap-1.5">
               <RadioGroupItem value={Gender.FEMALE} id="edit-gender-female" />
-              <Label htmlFor="edit-gender-female" className="text-xs font-semibold cursor-pointer">Nữ</Label>
+              <Label
+                htmlFor="edit-gender-female"
+                className="text-xs font-semibold cursor-pointer"
+              >
+                Nữ
+              </Label>
             </div>
           </RadioGroup>
-          {errors.gender && <p className="text-[10px] text-destructive font-semibold">{errors.gender}</p>}
+          {errors.gender && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.gender}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Ngày sinh *</Label>
+          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            Ngày sinh *
+          </Label>
           <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-            <PopoverTrigger render={
-              <Button
-                variant="outline"
-                className={cn(
-                  "w-full h-9 justify-start text-left text-xs font-medium border-border hover:bg-secondary rounded-sm",
-                  !formData.date_of_birth && "text-muted-foreground",
-                  errors.date_of_birth && "border-destructive text-destructive"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
-                {formData.date_of_birth ? (
-                  format(formData.date_of_birth, "dd/MM/yyyy", { locale: vi })
-                ) : (
-                  <span>Chọn ngày sinh</span>
-                )}
-              </Button>
-            } />
-            <PopoverContent className="w-auto p-0 border border-border shadow-md rounded-sm z-50 bg-popover" align="start">
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full h-9 justify-start text-left text-xs font-medium border-border hover:bg-secondary rounded-sm",
+                    !formData.date_of_birth && "text-muted-foreground",
+                    errors.date_of_birth &&
+                      "border-destructive text-destructive",
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
+                  {formData.date_of_birth ? (
+                    format(formData.date_of_birth, "dd/MM/yyyy", { locale: vi })
+                  ) : (
+                    <span>Chọn ngày sinh</span>
+                  )}
+                </Button>
+              }
+            />
+            <PopoverContent
+              className="w-auto p-0 border border-border shadow-md rounded-sm z-50 bg-popover"
+              align="start"
+            >
               <Calendar
                 mode="single"
                 selected={formData.date_of_birth}
@@ -485,16 +559,24 @@ export default function StudentEditForm({
                   setErrors((prev) => ({ ...prev, date_of_birth: undefined }));
                   setDatePickerOpen(false);
                 }}
-                disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                disabled={(date) =>
+                  date > new Date() || date < new Date("1900-01-01")
+                }
                 captionLayout="dropdown"
               />
             </PopoverContent>
           </Popover>
-          {errors.date_of_birth && <p className="text-[10px] text-destructive font-semibold">{errors.date_of_birth}</p>}
+          {errors.date_of_birth && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.date_of_birth}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">Dân tộc</Label>
+          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
+            Dân tộc
+          </Label>
           <Combobox
             value={formData.ethnicity || ""}
             onValueChange={handleEthnicitySelect}
@@ -504,7 +586,9 @@ export default function StudentEditForm({
             <ComboboxInput
               placeholder="Tìm kiếm..."
               value={ethnicitySearch}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEthnicitySearch(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setEthnicitySearch(e.target.value)
+              }
               showTrigger
               showClear={!!formData.ethnicity}
               className="h-9 w-full rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium"
@@ -512,7 +596,11 @@ export default function StudentEditForm({
             <ComboboxContent className="w-56 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
               <ComboboxList>
                 {filteredEthnicities.map((eth) => (
-                  <ComboboxItem key={eth.value} value={eth.value} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
+                  <ComboboxItem
+                    key={eth.value}
+                    value={eth.value}
+                    className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm"
+                  >
                     {eth.label}
                   </ComboboxItem>
                 ))}
@@ -524,11 +612,20 @@ export default function StudentEditForm({
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
-          {errors.ethnicity && <p className="text-[10px] text-destructive font-semibold">{errors.ethnicity}</p>}
+          {errors.ethnicity && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.ethnicity}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="national_id" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Số CCCD / Định danh</Label>
+          <Label
+            htmlFor="national_id"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+          >
+            Số CCCD / Định danh
+          </Label>
           <Input
             id="national_id"
             value={formData.national_id}
@@ -540,15 +637,25 @@ export default function StudentEditForm({
             maxLength={12}
             className={cn(
               "h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-mono",
-              errors.national_id && "border-destructive focus-visible:ring-destructive"
+              errors.national_id &&
+                "border-destructive focus-visible:ring-destructive",
             )}
             placeholder="CCCD 12 chữ số"
           />
-          {errors.national_id && <p className="text-[10px] text-destructive font-semibold">{errors.national_id}</p>}
+          {errors.national_id && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.national_id}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="phone" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Số điện thoại học sinh</Label>
+          <Label
+            htmlFor="phone"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+          >
+            Số điện thoại học sinh
+          </Label>
           <Input
             id="phone"
             value={formData.phone}
@@ -560,11 +667,16 @@ export default function StudentEditForm({
             maxLength={10}
             className={cn(
               "h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-mono",
-              errors.phone && "border-destructive focus-visible:ring-destructive"
+              errors.phone &&
+                "border-destructive focus-visible:ring-destructive",
             )}
             placeholder="SĐT cá nhân 10 chữ số"
           />
-          {errors.phone && <p className="text-[10px] text-destructive font-semibold">{errors.phone}</p>}
+          {errors.phone && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.phone}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -581,7 +693,9 @@ export default function StudentEditForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
         <div className="space-y-1">
-          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">Tỉnh / Thành phố</Label>
+          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
+            Tỉnh / Thành phố
+          </Label>
           <Combobox
             value={selectedProvinceCode}
             onValueChange={handleProvinceSelect}
@@ -591,7 +705,9 @@ export default function StudentEditForm({
             <ComboboxInput
               placeholder="Gõ để tìm kiếm..."
               value={provinceSearch}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProvinceSearch(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setProvinceSearch(e.target.value)
+              }
               showTrigger
               showClear={!!selectedProvinceCode}
               className="h-9 w-full rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium"
@@ -599,7 +715,11 @@ export default function StudentEditForm({
             <ComboboxContent className="w-56 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
               <ComboboxList>
                 {filteredProvinces.map((p) => (
-                  <ComboboxItem key={p.code} value={String(p.code)} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
+                  <ComboboxItem
+                    key={p.code}
+                    value={String(p.code)}
+                    className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm"
+                  >
                     {p.name}
                   </ComboboxItem>
                 ))}
@@ -614,7 +734,9 @@ export default function StudentEditForm({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">Phường / Xã</Label>
+          <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
+            Phường / Xã
+          </Label>
           <Combobox
             value={selectedWardCode}
             onValueChange={handleWardSelect}
@@ -625,7 +747,9 @@ export default function StudentEditForm({
             <ComboboxInput
               placeholder="Gõ để tìm kiếm..."
               value={wardSearch}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWardSearch(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setWardSearch(e.target.value)
+              }
               showTrigger
               showClear={!!selectedWardCode}
               className="h-9 w-full rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium"
@@ -633,7 +757,11 @@ export default function StudentEditForm({
             <ComboboxContent className="w-56 max-h-60 overflow-y-auto bg-popover border border-border p-1 shadow-md rounded-sm z-50">
               <ComboboxList>
                 {filteredWards.map((w) => (
-                  <ComboboxItem key={w.code} value={String(w.code)} className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm">
+                  <ComboboxItem
+                    key={w.code}
+                    value={String(w.code)}
+                    className="text-xs hover:bg-secondary cursor-pointer py-1.5 rounded-sm"
+                  >
                     {w.name}
                   </ComboboxItem>
                 ))}
@@ -648,11 +776,18 @@ export default function StudentEditForm({
         </div>
 
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="street" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Địa chỉ chi tiết (Số nhà, đường...)</Label>
+          <Label
+            htmlFor="street"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+          >
+            Địa chỉ chi tiết (Số nhà, đường...)
+          </Label>
           <Input
             id="street"
             value={formData.street}
-            onChange={(e) => setFormData((prev) => ({ ...prev, street: e.target.value }))}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, street: e.target.value }))
+            }
             className="h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium"
             placeholder="Ví dụ: Số 123, đường Nguyễn Trãi"
           />
@@ -672,18 +807,28 @@ export default function StudentEditForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
         <div className="space-y-1">
-          <Label htmlFor="parent_name" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Họ và tên phụ huynh</Label>
+          <Label
+            htmlFor="parent_name"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+          >
+            Họ và tên phụ huynh
+          </Label>
           <Input
             id="parent_name"
             value={formData.parent_name}
-            onChange={(e) => setFormData((prev) => ({ ...prev, parent_name: e.target.value }))}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, parent_name: e.target.value }))
+            }
             className="h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-medium"
             placeholder="Nhập họ tên phụ huynh"
           />
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="parent_phone" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+          <Label
+            htmlFor="parent_phone"
+            className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1"
+          >
             <Phone className="h-3 w-3" />
             SĐT phụ huynh
           </Label>
@@ -691,18 +836,26 @@ export default function StudentEditForm({
             id="parent_phone"
             value={formData.parent_phone}
             onChange={(e) => {
-              setFormData((prev) => ({ ...prev, parent_phone: e.target.value }));
+              setFormData((prev) => ({
+                ...prev,
+                parent_phone: e.target.value,
+              }));
               setErrors((prev) => ({ ...prev, parent_phone: undefined }));
             }}
             onKeyDown={handleNumericKeyDown}
             maxLength={10}
             className={cn(
               "h-9 rounded-sm border-border text-xs focus-visible:ring-primary focus-visible:border-primary font-mono",
-              errors.parent_phone && "border-destructive focus-visible:ring-destructive"
+              errors.parent_phone &&
+                "border-destructive focus-visible:ring-destructive",
             )}
             placeholder="SĐT 10 chữ số"
           />
-          {errors.parent_phone && <p className="text-[10px] text-destructive font-semibold">{errors.parent_phone}</p>}
+          {errors.parent_phone && (
+            <p className="text-[10px] text-destructive font-semibold">
+              {errors.parent_phone}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -712,18 +865,32 @@ export default function StudentEditForm({
     <div className="rounded-sm border border-border bg-card p-6 shadow-sm space-y-5 opacity-70">
       <div className="flex items-center gap-2 border-b border-border pb-3">
         <CalendarIcon className="h-4.5 w-4.5 text-muted-foreground" />
-        <h3 className="text-sm font-bold text-muted-foreground">Thông tin nhập học (Không thể sửa)</h3>
+        <h3 className="text-sm font-bold text-muted-foreground">
+          Thông tin nhập học (Không thể sửa)
+        </h3>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
         <div className="space-y-1">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Ngày nhập học</span>
-          <p className="font-semibold text-foreground py-2">{student.enrolled_date ? format(new Date(student.enrolled_date), "dd/MM/yyyy") : "—"}</p>
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Ngày nhập học
+          </span>
+          <p className="font-semibold text-foreground py-2">
+            {student.enrolled_date
+              ? format(new Date(student.enrolled_date), "dd/MM/yyyy")
+              : "—"}
+          </p>
         </div>
 
         <div className="space-y-1">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Ngày kết thúc</span>
-          <p className="font-semibold text-foreground py-2">{student.end_date ? format(new Date(student.end_date), "dd/MM/yyyy") : "Chưa kết thúc (Đang học)"}</p>
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Ngày kết thúc
+          </span>
+          <p className="font-semibold text-foreground py-2">
+            {student.end_date
+              ? format(new Date(student.end_date), "dd/MM/yyyy")
+              : "Chưa kết thúc (Đang học)"}
+          </p>
         </div>
       </div>
     </div>

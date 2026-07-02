@@ -55,7 +55,10 @@ import { studentMonitoringService } from "@/services/student-monitoring";
 import { Semester, getSemesterNameLabel } from "@/enums/semester";
 import { DisputeStatus } from "@/enums/dispute-status";
 import { EvaluationType } from "@/enums/evaluation-type";
-import { StudentTermDetailResponse, DetailSubjectGrade } from "@/types/student-monitoring";
+import {
+  StudentTermDetailResponse,
+  DetailSubjectGrade,
+} from "@/types/student-monitoring";
 
 interface DetailGradeModalProps {
   open: boolean;
@@ -73,13 +76,15 @@ export function DetailGradeModal({
   onUpdate,
 }: DetailGradeModalProps) {
   const [loading, setLoading] = React.useState(false);
-  const [detailData, setDetailData] = React.useState<StudentTermDetailResponse | null>(null);
+  const [detailData, setDetailData] =
+    React.useState<StudentTermDetailResponse | null>(null);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [sortBy, setSortBy] = React.useState<"TBM" | "DATE" | null>(null);
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("desc");
 
   // Dispute Form State
-  const [disputeSubject, setDisputeSubject] = React.useState<DetailSubjectGrade | null>(null);
+  const [disputeSubject, setDisputeSubject] =
+    React.useState<DetailSubjectGrade | null>(null);
   const [disputeReason, setDisputeReason] = React.useState("");
   const [isSubmittingDispute, setIsSubmittingDispute] = React.useState(false);
 
@@ -87,7 +92,9 @@ export function DetailGradeModal({
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState<number>(5);
 
-  const getSemesterKey = (t: Semester | string | null): "semester_1" | "semester_2" => {
+  const getSemesterKey = (
+    t: Semester | string | null,
+  ): "semester_1" | "semester_2" => {
     return t === Semester.SEMESTER_2 ? "semester_2" : "semester_1";
   };
 
@@ -97,13 +104,13 @@ export function DetailGradeModal({
     try {
       const data = await studentMonitoringService.getStudentTermDetail(
         studentId,
-        term
+        term,
       );
       setDetailData(data);
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
       toast.error(
-        axiosError?.response?.data?.message || "Không thể tải chi tiết điểm"
+        axiosError?.response?.data?.message || "Không thể tải chi tiết điểm",
       );
       onOpenChange(false);
     } finally {
@@ -156,13 +163,13 @@ export function DetailGradeModal({
     ...subjectsList.map((s) => {
       const detail = s[getSemesterKey(term)];
       return detail.frequent.length;
-    })
+    }),
   );
   const filteredSubjects = subjectsList
     .filter(
       (s: DetailSubjectGrade) =>
         s.subject_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.subject_code.toLowerCase().includes(searchQuery.toLowerCase())
+        s.subject_code.toLowerCase().includes(searchQuery.toLowerCase()),
     )
     .sort((a: DetailSubjectGrade, b: DetailSubjectGrade) => {
       if (!sortBy) return 0;
@@ -174,13 +181,15 @@ export function DetailGradeModal({
         const valA =
           typeof detailsA.average_score === "number"
             ? detailsA.average_score
-            : detailsA.average_score === "PASS" || detailsA.average_score === "Đạt"
+            : detailsA.average_score === "PASS" ||
+                detailsA.average_score === "Đạt"
               ? 1
               : 0;
         const valB =
           typeof detailsB.average_score === "number"
             ? detailsB.average_score
-            : detailsB.average_score === "PASS" || detailsB.average_score === "Đạt"
+            : detailsB.average_score === "PASS" ||
+                detailsB.average_score === "Đạt"
               ? 1
               : 0;
         return sortDir === "asc" ? valA - valB : valB - valA;
@@ -196,7 +205,7 @@ export function DetailGradeModal({
   const totalPages = Math.ceil(filteredSubjects.length / pageSize);
   const paginatedSubjects = filteredSubjects.slice(
     (currentPage - 1) * pageSize,
-    currentPage * pageSize
+    currentPage * pageSize,
   );
 
   // Submit dispute request
@@ -215,7 +224,7 @@ export function DetailGradeModal({
       });
 
       toast.success(
-        `Đã gửi khiếu nại môn ${disputeSubject.subject_name} thành công!`
+        `Đã gửi khiếu nại môn ${disputeSubject.subject_name} thành công!`,
       );
 
       // Reset form states
@@ -227,7 +236,9 @@ export function DetailGradeModal({
       onUpdate();
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
-      toast.error(axiosError?.response?.data?.message || "Gửi khiếu nại thất bại");
+      toast.error(
+        axiosError?.response?.data?.message || "Gửi khiếu nại thất bại",
+      );
     } finally {
       setIsSubmittingDispute(false);
     }
@@ -241,13 +252,15 @@ export function DetailGradeModal({
         term,
       });
       toast.success(
-        `Đã xác nhận phê duyệt kết quả học tập kỳ ${termLabel} thành công!`
+        `Đã xác nhận phê duyệt kết quả học tập kỳ ${termLabel} thành công!`,
       );
       onUpdate();
       onOpenChange(false);
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
-      toast.error(axiosError?.response?.data?.message || "Xác nhận phê duyệt thất bại");
+      toast.error(
+        axiosError?.response?.data?.message || "Xác nhận phê duyệt thất bại",
+      );
     }
   };
 
@@ -281,10 +294,11 @@ export function DetailGradeModal({
 
   const termKey = getSemesterKey(term);
   const hasPendingDispute = subjectsList.some(
-    (s) => s[termKey]?.dispute_status === DisputeStatus.PENDING
+    (s) => s[termKey]?.dispute_status === DisputeStatus.PENDING,
   );
   const hasUnsubmittedGradebook = subjectsList.some(
-    (s) => s[termKey]?.gradebook_status === "DRAFT" || !s[termKey]?.gradebook_status
+    (s) =>
+      s[termKey]?.gradebook_status === "DRAFT" || !s[termKey]?.gradebook_status,
   );
 
   return (
@@ -437,8 +451,10 @@ export function DetailGradeModal({
                       paginatedSubjects.map((s: DetailSubjectGrade) => {
                         const detail = s[getSemesterKey(term)];
                         const hasDispute = detail.is_disputed;
-                        const status = detail.dispute_status as DisputeStatus | null;
-                        const isRemark = s.evaluation_type === EvaluationType.REMARK;
+                        const status =
+                          detail.dispute_status as DisputeStatus | null;
+                        const isRemark =
+                          s.evaluation_type === EvaluationType.REMARK;
 
                         return (
                           <TableRow
@@ -453,35 +469,37 @@ export function DetailGradeModal({
                             </TableCell>
 
                             {/* Frequent score columns — dynamic */}
-                            {Array.from({ length: maxFrequentCount }).map((_, j) => {
-                              const isAvailable = j < detail.frequent.length;
-                              if (!isAvailable) {
+                            {Array.from({ length: maxFrequentCount }).map(
+                              (_, j) => {
+                                const isAvailable = j < detail.frequent.length;
+                                if (!isAvailable) {
+                                  return (
+                                    <TableCell
+                                      key={j}
+                                      className="w-[60px] text-center text-[10px] text-muted-foreground/30 bg-muted/20 select-none cursor-not-allowed border-r border-border"
+                                      title="Môn này không có thêm cột điểm thường xuyên"
+                                    >
+                                      —
+                                    </TableCell>
+                                  );
+                                }
+                                const score = detail.frequent[j];
                                 return (
                                   <TableCell
                                     key={j}
-                                    className="w-[60px] text-center text-[10px] text-muted-foreground/30 bg-muted/20 select-none cursor-not-allowed border-r border-border"
-                                    title="Môn này không có thêm cột điểm thường xuyên"
+                                    className="w-[60px] text-center text-xs font-semibold text-foreground border-r border-border"
                                   >
-                                    —
+                                    {isRemark
+                                      ? formatRemarkValue(score)
+                                      : score !== undefined && score !== null
+                                        ? typeof score === "number"
+                                          ? score.toFixed(1)
+                                          : score
+                                        : "—"}
                                   </TableCell>
                                 );
-                              }
-                              const score = detail.frequent[j];
-                              return (
-                                <TableCell
-                                  key={j}
-                                  className="w-[60px] text-center text-xs font-semibold text-foreground border-r border-border"
-                                >
-                                  {isRemark
-                                    ? formatRemarkValue(score)
-                                    : score !== undefined && score !== null
-                                      ? typeof score === "number"
-                                        ? score.toFixed(1)
-                                        : score
-                                      : "—"}
-                                </TableCell>
-                              );
-                            })}
+                              },
+                            )}
 
                             {/* Midterm score */}
                             <TableCell className="w-[80px] text-center text-xs font-semibold text-foreground border-r border-border">
@@ -510,7 +528,8 @@ export function DetailGradeModal({
                               {isRemark ? (
                                 <Badge
                                   className={
-                                    detail.average_score === "PASS" || detail.average_score === "Đạt"
+                                    detail.average_score === "PASS" ||
+                                    detail.average_score === "Đạt"
                                       ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold"
                                       : "bg-destructive/10 text-destructive border border-destructive/20 font-bold"
                                   }
@@ -529,7 +548,7 @@ export function DetailGradeModal({
                                           : detail.average_score >= 5.0
                                             ? "text-amber-500"
                                             : "text-destructive"
-                                      : "text-destructive"
+                                      : "text-destructive",
                                   )}
                                 >
                                   {detail.average_score !== null
@@ -543,13 +562,16 @@ export function DetailGradeModal({
 
                             <TableCell className="w-[140px] text-center text-[10px] text-muted-foreground border-r border-border font-mono whitespace-nowrap">
                               {detail.updated_at
-                                ? new Date(detail.updated_at).toLocaleString("vi-VN", {
-                                    year: "numeric",
-                                    month: "2-digit",
-                                    day: "2-digit",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })
+                                ? new Date(detail.updated_at).toLocaleString(
+                                    "vi-VN",
+                                    {
+                                      year: "numeric",
+                                      month: "2-digit",
+                                      day: "2-digit",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    },
+                                  )
                                 : "—"}
                             </TableCell>
                             <TableCell className="w-[120px] text-center">
@@ -559,22 +581,22 @@ export function DetailGradeModal({
                                     {getDisputeStatusDisplay(status)}
                                   </div>
                                 ) : (
-                                  !isTermVerified && (
-                                    detail.gradebook_status === "PENDING" || detail.gradebook_status === "APPROVED" ? (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => setDisputeSubject(s)}
-                                        className="h-7 text-[10px] px-2.5 text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20 border-amber-200 hover:border-amber-300 whitespace-nowrap"
-                                      >
-                                        Khiếu nại
-                                      </Button>
-                                    ) : (
-                                      <Badge className="bg-secondary text-secondary-foreground border border-border text-[9px] font-normal py-0.5 px-1.5">
-                                        Chưa nộp
-                                      </Badge>
-                                    )
-                                  )
+                                  !isTermVerified &&
+                                  (detail.gradebook_status === "PENDING" ||
+                                  detail.gradebook_status === "APPROVED" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setDisputeSubject(s)}
+                                      className="h-7 text-[10px] px-2.5 text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20 border-amber-200 hover:border-amber-300 whitespace-nowrap"
+                                    >
+                                      Khiếu nại
+                                    </Button>
+                                  ) : (
+                                    <Badge className="bg-secondary text-secondary-foreground border border-border text-[9px] font-normal py-0.5 px-1.5">
+                                      Chưa nộp
+                                    </Badge>
+                                  ))
                                 )}
                               </div>
                             </TableCell>
@@ -600,7 +622,7 @@ export function DetailGradeModal({
                     <span className="font-semibold text-foreground font-mono">
                       {Math.min(
                         currentPage * pageSize,
-                        filteredSubjects.length
+                        filteredSubjects.length,
                       )}
                     </span>
                     {" / "}
@@ -653,7 +675,7 @@ export function DetailGradeModal({
                           "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
                           currentPage === 1
                             ? "pointer-events-none opacity-40"
-                            : ""
+                            : "",
                         )}
                       />
                     </PaginationItem>
@@ -672,7 +694,7 @@ export function DetailGradeModal({
                               "rounded-sm w-8 h-8 text-xs font-bold font-mono border active:scale-[0.95] transition-all cursor-pointer",
                               page === currentPage
                                 ? "bg-primary text-primary-foreground border-primary font-bold"
-                                : "border-border bg-card hover:bg-secondary text-foreground"
+                                : "border-border bg-card hover:bg-secondary text-foreground",
                             )}
                           >
                             {page}
@@ -693,7 +715,7 @@ export function DetailGradeModal({
                           "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
                           currentPage === totalPages
                             ? "pointer-events-none opacity-40"
-                            : ""
+                            : "",
                         )}
                       />
                     </PaginationItem>
@@ -702,14 +724,19 @@ export function DetailGradeModal({
               </div>
 
               {/* Active disputes information bar */}
-              {subjectsList.some((s: DetailSubjectGrade) => s[getSemesterKey(term)].is_disputed) && (
+              {subjectsList.some(
+                (s: DetailSubjectGrade) => s[getSemesterKey(term)].is_disputed,
+              ) && (
                 <div className="mt-4 p-3 bg-amber-500/5 border border-amber-500/10 rounded-lg space-y-1.5 shrink-0">
                   <div className="text-[11px] font-bold text-amber-500 flex items-center gap-1">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Thông tin phản hồi khiếu nại môn học
                   </div>
                   {subjectsList
-                    .filter((s: DetailSubjectGrade) => s[getSemesterKey(term)].is_disputed)
+                    .filter(
+                      (s: DetailSubjectGrade) =>
+                        s[getSemesterKey(term)].is_disputed,
+                    )
                     .map((s: DetailSubjectGrade) => (
                       <div
                         key={s.subject_code}
@@ -734,7 +761,8 @@ export function DetailGradeModal({
                   {hasUnsubmittedGradebook && (
                     <span className="text-[10px] text-destructive font-medium flex items-center gap-1">
                       <AlertTriangle className="h-3 w-3" />
-                      Chưa thể phê duyệt: Vẫn còn môn học chưa được Giáo viên bộ môn nộp điểm.
+                      Chưa thể phê duyệt: Vẫn còn môn học chưa được Giáo viên bộ
+                      môn nộp điểm.
                     </span>
                   )}
                   {hasPendingDispute && (

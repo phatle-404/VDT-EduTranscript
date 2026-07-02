@@ -691,7 +691,14 @@ describe('StudentListService', () => {
       });
 
       expect(mockTxStudentUpdate).toHaveBeenCalledTimes(1);
-      const callArgs = mockTxStudentUpdate.mock.calls[0][0];
+      const callArgs = (
+        mockTxStudentUpdate.mock.calls[0] as [
+          {
+            where: { id: number };
+            data: Record<string, unknown>;
+          },
+        ]
+      )[0];
       expect(callArgs.where.id).toBe(101);
       expect(typeof callArgs.data.parent_phone).toBe('string');
       expect(callArgs.data.parent_phone_hash).toBe(
@@ -794,7 +801,14 @@ describe('StudentListService', () => {
       });
 
       expect(mockTxStudentUpdate).toHaveBeenCalledTimes(1);
-      const callArgs = mockTxStudentUpdate.mock.calls[0][0];
+      const callArgs = (
+        mockTxStudentUpdate.mock.calls[0] as [
+          {
+            where: { id: number };
+            data: Record<string, unknown>;
+          },
+        ]
+      )[0];
       expect(callArgs.data.full_name).toBe('Nguyen Van B');
       expect(callArgs.data.gender).toBe(Gender.FEMALE);
     });
@@ -829,7 +843,14 @@ describe('StudentListService', () => {
       });
 
       expect(mockTxStudentUpdate).toHaveBeenCalledTimes(1);
-      const callArgs = mockTxStudentUpdate.mock.calls[0][0];
+      const callArgs = (
+        mockTxStudentUpdate.mock.calls[0] as [
+          {
+            where: { id: number };
+            data: Record<string, unknown>;
+          },
+        ]
+      )[0];
       expect(callArgs.data.phone).toBeNull();
       expect(callArgs.data.phone_hash).toBeNull();
       expect(callArgs.data.national_id).toBeNull();

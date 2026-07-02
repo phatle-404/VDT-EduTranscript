@@ -8,7 +8,12 @@ import {
   StudentTermDetailResponse,
 } from "@/types/student-monitoring";
 
-export type { StudentMonitoringRow, StudentMonitoringResponse, MonitoringSubject, StudentTermDetailResponse };
+export type {
+  StudentMonitoringRow,
+  StudentMonitoringResponse,
+  MonitoringSubject,
+  StudentTermDetailResponse,
+};
 
 export const studentMonitoringService = {
   async getMonitoringGrid(params: {
@@ -22,17 +27,17 @@ export const studentMonitoringService = {
   }): Promise<StudentMonitoringResponse> {
     const response = await axiosInstance.get<StudentMonitoringResponse>(
       API_ROUTES.TEACHER_BOOK.MONITORING,
-      { params }
+      { params },
     );
     return response.data;
   },
 
   async getStudentTermDetail(
     studentId: number | string,
-    term: Semester
+    term: Semester,
   ): Promise<StudentTermDetailResponse> {
     const response = await axiosInstance.get<StudentTermDetailResponse>(
-      API_ROUTES.TEACHER_BOOK.MONITORING_DETAIL(studentId, term)
+      API_ROUTES.TEACHER_BOOK.MONITORING_DETAIL(studentId, term),
     );
     return response.data;
   },
@@ -61,14 +66,14 @@ export const studentMonitoringService = {
 
   async getMonitoringSubjects(classId: number): Promise<MonitoringSubject[]> {
     const response = await axiosInstance.get<MonitoringSubject[]>(
-      API_ROUTES.TEACHER_BOOK.MONITORING_SUBJECTS(classId)
+      API_ROUTES.TEACHER_BOOK.MONITORING_SUBJECTS(classId),
     );
     return response.data;
   },
 
   async exportMonitoringExcel(
     term?: "SEMESTER_1" | "SEMESTER_2" | "ALL",
-    includeSubjects?: boolean
+    includeSubjects?: boolean,
   ): Promise<{ blob: Blob; filename: string }> {
     const params = new URLSearchParams();
     if (term) params.append("term", term);
@@ -77,9 +82,9 @@ export const studentMonitoringService = {
     }
     const response = await axiosInstance.get(
       `${API_ROUTES.TEACHER_BOOK.MONITORING_EXCEL}?${params.toString()}`,
-      { responseType: "blob" }
+      { responseType: "blob" },
     );
-    
+
     const contentDisposition = response.headers["content-disposition"];
     let filename = "export.xlsx";
     if (contentDisposition) {
@@ -88,7 +93,7 @@ export const studentMonitoringService = {
         filename = filenameMatch[1];
       }
     }
-    
+
     return { blob: response.data, filename };
   },
 };

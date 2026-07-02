@@ -17,7 +17,7 @@ function parseJwt(token: string): JwtPayload | null {
       atob(base64)
         .split("")
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
+        .join(""),
     );
     return JSON.parse(jsonPayload) as JwtPayload;
   } catch {
@@ -94,7 +94,10 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-function redirectToCorrectDashboard(role: string | undefined, request: NextRequest) {
+function redirectToCorrectDashboard(
+  role: string | undefined,
+  request: NextRequest,
+) {
   if (role === "ADMIN") {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
@@ -104,7 +107,7 @@ function redirectToCorrectDashboard(role: string | undefined, request: NextReque
   if (role === "STUDENT") {
     return NextResponse.redirect(new URL("/student", request.url));
   }
-  
+
   // Mặc định nếu role không hợp lệ hoặc không xác định thì xoá cookie và redirect về login
   const response = NextResponse.redirect(new URL("/auth/login", request.url));
   response.cookies.delete("access_token");

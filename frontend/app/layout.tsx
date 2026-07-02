@@ -16,9 +16,48 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const metadataBase = new URL(
+  process.env.NEXT_PUBLIC_BASE_URL || "https://edutranscript.vn",
+);
+
 export const metadata: Metadata = {
-  title: "EduTranscript - Hệ thống quản lý học bạ & bảng điểm",
-  description: "Hệ thống quản lý bảng điểm và học bạ điện tử trường học",
+  metadataBase,
+  title: {
+    default: "EduTranscript - Hệ thống quản lý học bạ & bảng điểm",
+    template: "%s | EduTranscript",
+  },
+  description:
+    "Hệ thống quản lý bảng điểm và học bạ điện tử trường học — quản lý lớp, phân công giáo viên, theo dõi kết quả học tập.",
+  icons: {
+    icon: "/image_logo.svg",
+    shortcut: "/image_logo.svg",
+    apple: "/image_logo.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    siteName: "EduTranscript",
+    title: "EduTranscript - Hệ thống quản lý học bạ & bảng điểm",
+    description: "Hệ thống quản lý bảng điểm và học bạ điện tử trường học",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "EduTranscript",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EduTranscript - Hệ thống quản lý học bạ & bảng điểm",
+    description: "Hệ thống quản lý bảng điểm và học bạ điện tử trường học",
+    images: ["/og-image.png"],
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RootLayout({
@@ -40,4 +79,3 @@ export default function RootLayout({
     </html>
   );
 }
-

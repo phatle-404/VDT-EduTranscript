@@ -10,7 +10,9 @@ export const homeroomClassService = {
     return response.data;
   },
 
-  exportTemplate: async (exclude?: string): Promise<{ blob: Blob; filename: string }> => {
+  exportTemplate: async (
+    exclude?: string,
+  ): Promise<{ blob: Blob; filename: string }> => {
     const response = await axiosInstance.get(
       API_ROUTES.TEACHER_BOOK.EXPORT_TEMPLATE,
       {
@@ -18,7 +20,7 @@ export const homeroomClassService = {
         responseType: "blob",
       },
     );
-    
+
     const contentDisposition = response.headers["content-disposition"];
     let filename = "template.xlsx";
     if (contentDisposition) {
@@ -27,7 +29,7 @@ export const homeroomClassService = {
         filename = filenameMatch[1];
       }
     }
-    
+
     return { blob: response.data, filename };
   },
 

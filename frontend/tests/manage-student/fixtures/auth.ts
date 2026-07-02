@@ -1,8 +1,8 @@
-import { test as base, type Page } from '@playwright/test';
+import { test as base, type Page } from "@playwright/test";
 
 export async function navigateToManageStudent(page: Page) {
-  await page.goto('/teacher/teacher-book/manage-student');
-  await page.waitForLoadState('networkidle');
+  await page.goto("/teacher/teacher-book/manage-student");
+  await page.waitForLoadState("networkidle");
 }
 
 export const test = base.extend<{
@@ -10,7 +10,7 @@ export const test = base.extend<{
 }>({
   authenticatedPage: async ({ browser }, use) => {
     const context = await browser.newContext({
-      storageState: 'tests/auth.json',
+      storageState: "tests/auth.json",
     });
     const page = await context.newPage();
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -20,4 +20,4 @@ export const test = base.extend<{
   },
 });
 
-export { expect } from '@playwright/test';
+export { expect } from "@playwright/test";

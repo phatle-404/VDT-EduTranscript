@@ -26,3 +26,17 @@ export const REPOSITORIES = [
   StudentListRepository,
   StudentMonitoringRepository,
 ];
+
+import { AdminUserRepository } from './admin-user.repository';
+import { AdminSubjectRepository } from './admin-subject.repository';
+import { AdminYearSubjectRepository } from './admin-year-subject.repository';
+import { AdminClassRepository } from './admin-class.repository';
+import { AdminAssignmentRepository } from './admin-assignment.repository';
+
+export const ADMIN_REPOSITORIES = [
+  AdminUserRepository,
+  AdminSubjectRepository,
+  AdminYearSubjectRepository,
+  AdminClassRepository,
+  AdminAssignmentRepository,
+];

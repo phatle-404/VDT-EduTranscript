@@ -889,8 +889,11 @@ describe('GradebookService', () => {
       status: GradebookStatus.DRAFT,
     };
 
-    const mockFiles = [
-      { buffer: Buffer.from('file1'), originalname: 'proof1.jpg' } as any,
+    const mockFiles: Express.Multer.File[] = [
+      {
+        buffer: Buffer.from('file1'),
+        originalname: 'proof1.jpg',
+      } as Express.Multer.File,
     ];
 
     it('should upload proof successfully', async () => {

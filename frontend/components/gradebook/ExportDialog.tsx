@@ -31,7 +31,9 @@ export function ExportDialog({
   semesterName,
   onExport,
 }: ExportDialogProps) {
-  const [exportScope, setExportScope] = React.useState<"class" | "all">("class");
+  const [exportScope, setExportScope] = React.useState<"class" | "all">(
+    "class",
+  );
   const [isExporting, setIsExporting] = React.useState(false);
 
   const handleExport = async () => {
@@ -52,20 +54,25 @@ export function ExportDialog({
             Xuất điểm Excel
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground leading-normal">
-            Chọn phạm vi dữ liệu điểm môn <span className="font-bold text-foreground">{subjectName}</span> cần xuất.
+            Chọn phạm vi dữ liệu điểm môn{" "}
+            <span className="font-bold text-foreground">{subjectName}</span> cần
+            xuất.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
           <div className="rounded-sm bg-muted/50 border border-border p-3 text-xs text-muted-foreground">
             <p>
-              Môn: <span className="font-bold text-foreground">{subjectName}</span>
+              Môn:{" "}
+              <span className="font-bold text-foreground">{subjectName}</span>
             </p>
             <p>
-              Lớp: <span className="font-bold text-foreground">{className}</span>
+              Lớp:{" "}
+              <span className="font-bold text-foreground">{className}</span>
             </p>
             <p>
-              Học kỳ: <span className="font-bold text-foreground">{semesterName}</span>
+              Học kỳ:{" "}
+              <span className="font-bold text-foreground">{semesterName}</span>
             </p>
           </div>
 
@@ -75,7 +82,11 @@ export function ExportDialog({
             className="space-y-3"
           >
             <div className="flex items-start gap-3 rounded-sm border border-border p-3 hover:bg-secondary/50 transition-colors cursor-pointer">
-              <RadioGroupItem value="class" id="export-class" className="mt-0.5" />
+              <RadioGroupItem
+                value="class"
+                id="export-class"
+                className="mt-0.5"
+              />
               <label htmlFor="export-class" className="cursor-pointer">
                 <p className="text-xs font-bold text-foreground">
                   Điểm môn {subjectName} của lớp {className}

@@ -155,9 +155,7 @@ export const gradebookService = {
     return response.data;
   },
 
-  async previewImportExcel(
-    file: File,
-  ): Promise<{
+  async previewImportExcel(file: File): Promise<{
     success: boolean;
     data: { sheets: { name: string; rowCount: number }[] };
   }> {
@@ -218,7 +216,7 @@ export const gradebookService = {
       params,
       responseType: "blob",
     });
-    
+
     const contentDisposition = response.headers["content-disposition"];
     let filename = "export.xlsx";
     if (contentDisposition) {
@@ -227,7 +225,7 @@ export const gradebookService = {
         filename = filenameMatch[1];
       }
     }
-    
+
     return { blob: response.data, filename };
   },
 
@@ -272,11 +270,11 @@ export const gradebookService = {
 
   async respondToDispute(
     disputeId: number,
-    reply: string
+    reply: string,
   ): Promise<{ success: boolean }> {
     const response = await axiosInstance.post<{ success: boolean }>(
       `/teacher-book/monitoring/dispute/${disputeId}/respond`,
-      { reply }
+      { reply },
     );
     return response.data;
   },

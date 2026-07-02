@@ -8,7 +8,9 @@ export const getSemesterViLabel: Record<Semester, string> = {
   [Semester.SEMESTER_2]: "Học kỳ II",
 };
 
-export function getSemesterNameLabel(semester: Semester | string | null): string {
+export function getSemesterNameLabel(
+  semester: Semester | string | null,
+): string {
   switch (semester) {
     case Semester.SEMESTER_1:
       return "Học kỳ 1";
@@ -19,7 +21,9 @@ export function getSemesterNameLabel(semester: Semester | string | null): string
   }
 }
 
-export function getSemesterNameShort(semester: Semester | string | null): string {
+export function getSemesterNameShort(
+  semester: Semester | string | null,
+): string {
   switch (semester) {
     case Semester.SEMESTER_1:
       return "HK1";

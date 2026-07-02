@@ -1,25 +1,25 @@
-import { AcademicRank } from './academic-rank';
+import { AcademicRank } from "./academic-rank";
 
-export type MonitoringTab = 'ALL' | AcademicRank | 'INCOMPLETE';
+export type MonitoringTab = "ALL" | AcademicRank | "INCOMPLETE";
 
 export function getMonitoringTabLabel(tab: MonitoringTab): string {
   switch (tab) {
-    case 'ALL':
-      return 'Tất cả';
+    case "ALL":
+      return "Tất cả";
     case AcademicRank.EXCELLENT:
-      return 'Xuất sắc';
+      return "Xuất sắc";
     case AcademicRank.GOOD:
-      return 'Tốt';
+      return "Tốt";
     case AcademicRank.FAIR:
-      return 'Khá';
+      return "Khá";
     case AcademicRank.PASS:
-      return 'Đạt';
+      return "Đạt";
     case AcademicRank.FAIL:
-      return 'Chưa đạt';
-    case 'INCOMPLETE':
-      return 'Chưa đầy đủ';
+      return "Chưa đạt";
+    case "INCOMPLETE":
+      return "Chưa đầy đủ";
     default:
-      return 'N/A';
+      return "N/A";
   }
 }
 
@@ -27,10 +27,10 @@ export function getMonitoringTabCount(
   tabCounts: Record<string, number>,
   tab: MonitoringTab,
 ): number {
-  if (tab === 'ALL') {
+  if (tab === "ALL") {
     return tabCounts.all || 0;
   }
-  if (tab === 'INCOMPLETE') {
+  if (tab === "INCOMPLETE") {
     return tabCounts.incomplete || 0;
   }
   const key = tabCounts[tab as string];

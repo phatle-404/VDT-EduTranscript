@@ -9,6 +9,28 @@ import {
   DisputeStatus,
 } from '@prisma/client';
 
+interface SelectedFrequentScore {
+  score_index: number;
+  score_value: number | null;
+  score_proofs: Media[];
+}
+
+interface SelectedStudentGrade {
+  id: number;
+  score_midterm: number | null;
+  score_final: number | null;
+  average_score: number | null;
+  remark: string | null;
+  score_proofs: Media[];
+  dispute: {
+    status: DisputeStatus;
+    reason: string;
+    reply: string | null;
+    id: number;
+  } | null;
+  frequent_scores: SelectedFrequentScore[];
+}
+
 export interface StudentWithGrades {
   student_id: number;
   student_code: string;
@@ -175,7 +197,14 @@ export class GradebookRepository {
   }
 
   private mapToStudentWithGrades(
-    cs: { student: { id: number; student_code: string; full_name: string; student_grades: any[] } },
+    cs: {
+      student: {
+        id: number;
+        student_code: string;
+        full_name: string;
+        student_grades: SelectedStudentGrade[];
+      };
+    },
     frequentScoreCount: number,
   ): StudentWithGrades {
     const { student_grades, ...student } = cs.student;
@@ -183,7 +212,7 @@ export class GradebookRepository {
     const scores = new Array<number | null>(frequentScoreCount).fill(null);
 
     if (grade) {
-      for (const fs of grade.frequent_scores as { score_index: number; score_value: number | null; score_proofs: any[] }[]) {
+      for (const fs of grade.frequent_scores) {
         if (fs.score_index < frequentScoreCount) {
           scores[fs.score_index] = fs.score_value;
         }
@@ -192,7 +221,7 @@ export class GradebookRepository {
 
     const midtermFinalProofs = grade?.score_proofs ?? [];
     const frequentProofs =
-      grade?.frequent_scores?.flatMap((fs: { score_proofs: any[] }) => fs.score_proofs) ?? [];
+      grade?.frequent_scores?.flatMap((fs) => fs.score_proofs) ?? [];
 
     return {
       student_id: student.id,
@@ -258,7 +287,9 @@ export class GradebookRepository {
       take: pageSize,
     });
 
-    return classStudents.map(cs => this.mapToStudentWithGrades(cs, frequentScoreCount));
+    return classStudents.map((cs) =>
+      this.mapToStudentWithGrades(cs, frequentScoreCount),
+    );
   }
 
   async findAssignmentsForExport(
@@ -341,7 +372,9 @@ export class GradebookRepository {
       orderBy: { student: { student_code: 'asc' } },
     });
 
-    return classStudents.map(cs => this.mapToStudentWithGrades(cs, frequentScoreCount));
+    return classStudents.map((cs) =>
+      this.mapToStudentWithGrades(cs, frequentScoreCount),
+    );
   }
 
   async findGradebookByAssignmentId(assignmentId: number) {

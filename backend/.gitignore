@@ -146,3 +146,4 @@ vite.config.ts.timestamp-*
 
 #Seed data for database
 seed/
+backup_data.json

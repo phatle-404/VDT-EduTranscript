@@ -37,3 +37,17 @@ export const SERVICES = [
   StudentMonitoringRepository,
   StudentMonitoringService,
 ];
+
+import { AdminUserService } from './admin-user.service';
+import { AdminSubjectService } from './admin-subject.service';
+import { AdminYearSubjectService } from './admin-year-subject.service';
+import { AdminClassService } from './admin-class.service';
+import { AdminAssignmentService } from './admin-assignment.service';
+
+export const ADMIN_SERVICES = [
+  AdminUserService,
+  AdminSubjectService,
+  AdminYearSubjectService,
+  AdminClassService,
+  AdminAssignmentService,
+];

@@ -15,7 +15,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StudentGradeRow } from "@/types/gradebook";
 import { gradebookService } from "@/services/gradebook";
 import { SKELETON_ROW_COUNT, EvaluationType } from "@/enums/gradebook";
-import { FileSpreadsheet, Check, AlertCircle, UploadCloud, FileText, Loader2, MessageSquare } from "lucide-react";
+import {
+  FileSpreadsheet,
+  Check,
+  AlertCircle,
+  UploadCloud,
+  FileText,
+  Loader2,
+  MessageSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -63,7 +71,9 @@ function ProofButton({
   ) => void;
 }) {
   const proofs = React.useMemo(() => {
-    return (student.score_proofs || []).filter((p) => p.proof_type === proofType);
+    return (student.score_proofs || []).filter(
+      (p) => p.proof_type === proofType,
+    );
   }, [student.score_proofs, proofType]);
 
   const hasProof = proofs.length > 0;
@@ -351,21 +361,22 @@ export function GradeTable({
   );
 
   // Dispute State
-  const [selectedDisputeStudent, setSelectedDisputeStudent] = React.useState<StudentGradeRow | null>(null);
+  const [selectedDisputeStudent, setSelectedDisputeStudent] =
+    React.useState<StudentGradeRow | null>(null);
   const [disputeReply, setDisputeReply] = React.useState("");
   const [isRespondingDispute, setIsRespondingDispute] = React.useState(false);
 
   const handleDisputeResponse = React.useCallback(async () => {
     if (!selectedDisputeStudent || !selectedDisputeStudent.dispute_id) return;
-    
+
     setIsRespondingDispute(true);
     try {
       await gradebookService.respondToDispute(
         selectedDisputeStudent.dispute_id,
-        disputeReply
+        disputeReply,
       );
       toast.success("Đã từ chối khiếu nại thành công!");
-      
+
       const updated = students.map((s) => {
         if (s.student_id !== selectedDisputeStudent.student_id) return s;
         return {
@@ -379,7 +390,9 @@ export function GradeTable({
       setDisputeReply("");
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
-      toast.error(axiosError?.response?.data?.message || "Xử lý khiếu nại thất bại");
+      toast.error(
+        axiosError?.response?.data?.message || "Xử lý khiếu nại thất bại",
+      );
     } finally {
       setIsRespondingDispute(false);
     }
@@ -487,7 +500,7 @@ export function GradeTable({
                 <TableCell className="text-center font-mono text-muted-foreground py-1.5 border-r border-neutral-300">
                   {idx + 1}
                 </TableCell>
-                 <TableCell className="py-1.5 border-r border-neutral-300">
+                <TableCell className="py-1.5 border-r border-neutral-300">
                   <div className="min-w-0 flex items-center justify-between gap-1.5">
                     <div className="min-w-0">
                       <p className="font-bold text-foreground truncate">
@@ -626,17 +639,15 @@ export function GradeTable({
                       student.score_midterm,
                       student.score_final,
                       frequentScoreCount,
-                    ) ? (
-                      evaluationType === EvaluationType.SCORE
+                    )
+                      ? evaluationType === EvaluationType.SCORE
                         ? student.average_score !== null
                           ? formatScore(student.average_score)
                           : "—"
                         : student.score_final === 1.0
                           ? "Đ"
                           : "CĐ"
-                    ) : (
-                      "—"
-                    )}
+                      : "—"}
                   </span>
                 </TableCell>
                 <TableCell className="py-0.5 px-0">
@@ -682,7 +693,9 @@ export function GradeTable({
               Chi tiết khiếu nại điểm số
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Thông tin khiếu nại của học sinh {selectedDisputeStudent?.full_name} ({selectedDisputeStudent?.student_code})
+              Thông tin khiếu nại của học sinh{" "}
+              {selectedDisputeStudent?.full_name} (
+              {selectedDisputeStudent?.student_code})
             </DialogDescription>
           </DialogHeader>
 
@@ -692,7 +705,10 @@ export function GradeTable({
                 Nội dung khiếu nại (Giáo viên chủ nhiệm):
               </span>
               <p className="text-foreground italic leading-relaxed">
-                &ldquo;{selectedDisputeStudent?.dispute_reason || "Không có lý do chi tiết."}&rdquo;
+                &ldquo;
+                {selectedDisputeStudent?.dispute_reason ||
+                  "Không có lý do chi tiết."}
+                &rdquo;
               </p>
             </div>
 
@@ -735,7 +751,8 @@ export function GradeTable({
                   className="h-20 text-xs resize-none"
                 />
                 <p className="text-[10px] text-muted-foreground italic mt-1.5">
-                  * Mẹo: Nếu đồng ý sửa điểm, hãy cập nhật trực tiếp trên bảng điểm và nhấn Lưu.
+                  * Mẹo: Nếu đồng ý sửa điểm, hãy cập nhật trực tiếp trên bảng
+                  điểm và nhấn Lưu.
                 </p>
               </div>
             ) : (

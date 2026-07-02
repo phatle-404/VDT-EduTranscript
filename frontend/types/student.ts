@@ -91,4 +91,3 @@ export interface UpdateStudentRequest {
   ward_code?: string | null;
   street?: string | null;
 }
-

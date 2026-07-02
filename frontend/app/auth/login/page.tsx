@@ -7,25 +7,32 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupButton } from "@/components/ui/input-group";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupButton,
+} from "@/components/ui/input-group";
 import { loginSchema } from "@/schemas/auth";
 import { authService } from "@/services/auth";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { 
-  User, 
-  Lock, 
-  Eye, 
-  EyeOff, 
-  Info, 
+import {
+  User,
+  Lock,
+  Eye,
+  EyeOff,
+  Info,
   Loader2,
-  CheckCircle2
+  CheckCircle2,
 } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectPath = searchParams ? searchParams.get("redirect") || "/teacher" : "/teacher";
+  const redirectPath = searchParams
+    ? searchParams.get("redirect") || "/teacher"
+    : "/teacher";
   const { refetch } = useAuth();
 
   const [username, setUsername] = React.useState("");
@@ -34,9 +41,14 @@ function LoginForm() {
 
   const [showPassword, setShowPassword] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [errors, setErrors] = React.useState<{ username?: string; password?: string }>({});
+  const [errors, setErrors] = React.useState<{
+    username?: string;
+    password?: string;
+  }>({});
   const [serverError, setServerError] = React.useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(
+    null,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,12 +98,11 @@ function LoginForm() {
           }
         }
       }, 800);
-
     } catch (error) {
       console.error("Lỗi đăng nhập:", error);
-      
+
       let errorMessage = "Tên đăng nhập hoặc mật khẩu không chính xác.";
-      
+
       if (
         error &&
         typeof error === "object" &&
@@ -106,7 +117,7 @@ function LoginForm() {
       ) {
         errorMessage = error.response.data.message;
       }
-      
+
       toast.error(errorMessage);
       setServerError(errorMessage);
       setIsLoading(false);
@@ -117,7 +128,6 @@ function LoginForm() {
     <div className="bg-linear-to-br from-background to-accent/20 min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
       {/* Hộp chữ nhật Đăng nhập (Card) */}
       <div className="w-full max-w-sm md:max-w-5xl bg-card border border-border rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.2)] overflow-hidden flex flex-col md:flex-row min-h-[500px] animate-in fade-in slide-in-from-bottom-2 duration-300">
-        
         {/* Cột Trái: Visual Template (Chỉ hiện trên desktop) */}
         <div className="hidden md:flex md:w-[40%] bg-secondary/50 border-r border-border select-none items-center justify-center">
           <Image
@@ -134,14 +144,13 @@ function LoginForm() {
         {/* Cột Phải: Form Đăng Nhập */}
         <div className="w-full md:w-[60%] p-5 sm:p-10 lg:p-12 flex flex-1 flex-col justify-center bg-card">
           <div className="w-full space-y-6">
-            
             {/* Logo & Tiêu đề */}
             <div className="flex flex-col items-center text-center sm:items-start sm:text-left space-y-2.5 w-full">
-              <Image 
-                src="/web_logo.svg" 
-                alt="EduTranscript Logo" 
-                width={160} 
-                height={42} 
+              <Image
+                src="/web_logo.svg"
+                alt="EduTranscript Logo"
+                width={160}
+                height={42}
                 className="h-8 w-auto dark:invert"
                 priority
               />
@@ -176,10 +185,14 @@ function LoginForm() {
                 <div className="flex justify-between items-baseline">
                   <Label htmlFor="username">Tên đăng nhập</Label>
                   {errors.username && (
-                    <span className="text-[10px] font-medium text-destructive">{errors.username}</span>
+                    <span className="text-[10px] font-medium text-destructive">
+                      {errors.username}
+                    </span>
                   )}
                 </div>
-                <InputGroup className={`h-11 ${errors.username ? "aria-invalid:border-destructive ring-destructive/20 border-destructive" : ""}`}>
+                <InputGroup
+                  className={`h-11 ${errors.username ? "aria-invalid:border-destructive ring-destructive/20 border-destructive" : ""}`}
+                >
                   <InputGroupAddon align="inline-start">
                     <User className="size-4" />
                   </InputGroupAddon>
@@ -191,7 +204,8 @@ function LoginForm() {
                     value={username}
                     onChange={(e) => {
                       setUsername(e.target.value);
-                      if (errors.username) setErrors((prev) => ({ ...prev, username: undefined }));
+                      if (errors.username)
+                        setErrors((prev) => ({ ...prev, username: undefined }));
                     }}
                     disabled={isLoading}
                     required
@@ -204,10 +218,14 @@ function LoginForm() {
                 <div className="flex justify-between items-baseline">
                   <Label htmlFor="password">Mật khẩu</Label>
                   {errors.password && (
-                    <span className="text-[10px] font-medium text-destructive">{errors.password}</span>
+                    <span className="text-[10px] font-medium text-destructive">
+                      {errors.password}
+                    </span>
                   )}
                 </div>
-                <InputGroup className={`h-11 ${errors.password ? "aria-invalid:border-destructive ring-destructive/20 border-destructive" : ""}`}>
+                <InputGroup
+                  className={`h-11 ${errors.password ? "aria-invalid:border-destructive ring-destructive/20 border-destructive" : ""}`}
+                >
                   <InputGroupAddon align="inline-start">
                     <Lock className="size-4" />
                   </InputGroupAddon>
@@ -219,7 +237,8 @@ function LoginForm() {
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                      if (errors.password)
+                        setErrors((prev) => ({ ...prev, password: undefined }));
                     }}
                     disabled={isLoading}
                     required
@@ -227,11 +246,17 @@ function LoginForm() {
                   <InputGroupAddon align="inline-end">
                     <InputGroupButton
                       onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiển thị mật khẩu"}
+                      aria-label={
+                        showPassword ? "Ẩn mật khẩu" : "Hiển thị mật khẩu"
+                      }
                       disabled={isLoading}
                       size="icon-sm"
                     >
-                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                      {showPassword ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
                     </InputGroupButton>
                   </InputGroupAddon>
                 </InputGroup>
@@ -246,7 +271,10 @@ function LoginForm() {
                     onCheckedChange={(checked) => setRememberMe(!!checked)}
                     disabled={isLoading}
                   />
-                  <Label htmlFor="remember-me" className="text-xs font-normal text-muted-foreground cursor-pointer select-none py-1">
+                  <Label
+                    htmlFor="remember-me"
+                    className="text-xs font-normal text-muted-foreground cursor-pointer select-none py-1"
+                  >
                     Ghi nhớ đăng nhập
                   </Label>
                 </div>
@@ -284,11 +312,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="size-8 animate-spin text-primary" />
-      </div>
-    }>
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      }
+    >
       <LoginForm />
     </React.Suspense>
   );

@@ -1,8 +1,12 @@
 import axios from "axios";
+import { toast } from "sonner";
+
+let isRedirectingToLogin = false;
 
 // Tạo instance của Axios
 const axiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080/api/v1",
+  baseURL:
+    process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080/api/v1",
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",
@@ -26,7 +30,7 @@ axiosInstance.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 // ✅ Response Interceptor: Xử lý sau khi nhận phản hồi từ Server
@@ -35,25 +39,26 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   (error) => {
-    // Xử lý lỗi 401 Unauthorized (ví dụ: hết hạn phiên đăng nhập)
     if (error.response?.status === 401) {
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" && !isRedirectingToLogin) {
         const currentPath = window.location.pathname;
-
-        // Tránh chuyển hướng lặp vô tận nếu đang ở các trang công khai
-        const isPublicRoute = [
-          "/auth/login",
-          "/auth/forgot-password"
-        ].some((route) => currentPath.startsWith(route)) || currentPath === "/";
+        const isPublicRoute =
+          ["/auth/login", "/auth/forgot-password"].some((route) =>
+            currentPath.startsWith(route),
+          ) || currentPath === "/";
 
         if (!isPublicRoute) {
-          const currentPathWithSearch = window.location.pathname + window.location.search;
-          window.location.href = `/auth/login?redirect=${encodeURIComponent(currentPathWithSearch)}`;
+          isRedirectingToLogin = true;
+          toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          setTimeout(() => {
+            const redirect = window.location.pathname + window.location.search;
+            window.location.href = `/auth/login?redirect=${encodeURIComponent(redirect)}`;
+          }, 1500);
         }
       }
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export default axiosInstance;

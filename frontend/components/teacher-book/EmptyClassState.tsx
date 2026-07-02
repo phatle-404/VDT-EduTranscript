@@ -20,10 +20,13 @@ export function EmptyClassState({
           <Users className="h-10 w-10 text-primary" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-black text-foreground tracking-tight sm:text-2xl">Lớp học chưa có học sinh</h2>
+          <h2 className="text-xl font-black text-foreground tracking-tight sm:text-2xl">
+            Lớp học chưa có học sinh
+          </h2>
           <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-            Chào mừng giáo viên chủ nhiệm! Lớp học hiện tại của bạn chưa có danh sách học sinh.
-            Vui lòng chọn một phương thức dưới đây để bắt đầu thêm học sinh và quản lý học bạ lớp.
+            Chào mừng giáo viên chủ nhiệm! Lớp học hiện tại của bạn chưa có danh
+            sách học sinh. Vui lòng chọn một phương thức dưới đây để bắt đầu
+            thêm học sinh và quản lý học bạ lớp.
           </p>
         </div>
       </div>
@@ -38,9 +41,12 @@ export function EmptyClassState({
               <UserPlus className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">Thêm thủ công</h3>
+              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                Thêm thủ công
+              </h3>
               <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                Nhập thông tin chi tiết từng học sinh trực tiếp vào biểu mẫu nhanh của hệ thống.
+                Nhập thông tin chi tiết từng học sinh trực tiếp vào biểu mẫu
+                nhanh của hệ thống.
               </p>
             </div>
           </div>
@@ -59,9 +65,12 @@ export function EmptyClassState({
               <Upload className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">Nhập từ Excel</h3>
+              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                Nhập từ Excel
+              </h3>
               <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                Tải lên file danh sách lớp (.xlsx) có sẵn để nhập nhanh toàn bộ học sinh cùng lúc.
+                Tải lên file danh sách lớp (.xlsx) có sẵn để nhập nhanh toàn bộ
+                học sinh cùng lúc.
               </p>
             </div>
           </div>
@@ -80,9 +89,12 @@ export function EmptyClassState({
               <Download className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">Tải Excel mẫu</h3>
+              <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                Tải Excel mẫu
+              </h3>
               <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                Tải về file Excel mẫu định dạng chuẩn để chuẩn bị thông tin danh sách học sinh.
+                Tải về file Excel mẫu định dạng chuẩn để chuẩn bị thông tin danh
+                sách học sinh.
               </p>
             </div>
           </div>

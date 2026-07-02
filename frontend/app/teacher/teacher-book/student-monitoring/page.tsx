@@ -24,7 +24,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { studentMonitoringService } from "@/services/student-monitoring";
-import { StudentMonitoringRow, MonitoringSubject } from "@/types/student-monitoring";
+import {
+  StudentMonitoringRow,
+  MonitoringSubject,
+} from "@/types/student-monitoring";
 import { Semester } from "@/enums/semester";
 import { homeroomClassService } from "@/services";
 import { AcademicRank, getAcademicRankLabel } from "@/enums/academic-rank";
@@ -89,15 +92,16 @@ export default function StudentMonitoringPage() {
   const [selectedStudentId, setSelectedStudentId] = React.useState<
     number | null
   >(null);
-  const [selectedTerm, setSelectedTerm] = React.useState<Semester | null>(
-    null,
-  );
+  const [selectedTerm, setSelectedTerm] = React.useState<Semester | null>(null);
   const [isDetailOpen, setIsDetailOpen] = React.useState(false);
 
   // Export Dialog State
   const [isExportDialogOpen, setIsExportDialogOpen] = React.useState(false);
-  const [exportTerm, setExportTerm] = React.useState<"SEMESTER_1" | "SEMESTER_2" | "ALL">("ALL");
-  const [exportIncludeSubjects, setExportIncludeSubjects] = React.useState(false);
+  const [exportTerm, setExportTerm] = React.useState<
+    "SEMESTER_1" | "SEMESTER_2" | "ALL"
+  >("ALL");
+  const [exportIncludeSubjects, setExportIncludeSubjects] =
+    React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
 
   // Load configuration on mount
@@ -107,9 +111,10 @@ export default function StudentMonitoringPage() {
       try {
         const classData = await homeroomClassService.getHomeroomClass();
         if (isMounted) {
-          const subjectsData = await studentMonitoringService.getMonitoringSubjects(
-            classData.class_id
-          );
+          const subjectsData =
+            await studentMonitoringService.getMonitoringSubjects(
+              classData.class_id,
+            );
           setSubjects(subjectsData);
           setConfigLoaded(true);
         }
@@ -148,15 +153,26 @@ export default function StudentMonitoringPage() {
         setTotalItems(res.total);
         setTabCounts(res.tab_counts);
       } catch (err: unknown) {
-        const axiosError = err as { response?: { data?: { message?: string } } };
+        const axiosError = err as {
+          response?: { data?: { message?: string } };
+        };
         toast.error(
-          axiosError?.response?.data?.message || "Không thể tải danh sách học sinh",
+          axiosError?.response?.data?.message ||
+            "Không thể tải danh sách học sinh",
         );
       } finally {
         if (showLoading) setLoading(false);
       }
     },
-    [currentPage, pageSize, searchQuery, activeTab, termFilter, sortField, sortDir],
+    [
+      currentPage,
+      pageSize,
+      searchQuery,
+      activeTab,
+      termFilter,
+      sortField,
+      sortDir,
+    ],
   );
 
   // Initial fetch and dependency trigger
@@ -190,15 +206,16 @@ export default function StudentMonitoringPage() {
   const handleExport = async () => {
     setIsExporting(true);
     try {
-      const { blob, filename } = await studentMonitoringService.exportMonitoringExcel(
-        exportTerm,
-        exportIncludeSubjects
-      );
+      const { blob, filename } =
+        await studentMonitoringService.exportMonitoringExcel(
+          exportTerm,
+          exportIncludeSubjects,
+        );
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = filename;
-      
+
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -207,7 +224,9 @@ export default function StudentMonitoringPage() {
       setIsExportDialogOpen(false);
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
-      toast.error(axiosError?.response?.data?.message || "Xuất file Excel thất bại");
+      toast.error(
+        axiosError?.response?.data?.message || "Xuất file Excel thất bại",
+      );
     } finally {
       setIsExporting(false);
     }
@@ -234,7 +253,8 @@ export default function StudentMonitoringPage() {
     if (val === null || val === undefined || val === "")
       return "text-muted-foreground";
     if (val === "PASS" || val === "Đạt") return "text-emerald-500 font-bold";
-    if (val === "FAIL" || val === "Chưa đạt") return "text-destructive font-bold";
+    if (val === "FAIL" || val === "Chưa đạt")
+      return "text-destructive font-bold";
 
     const score = Number(val);
     if (score >= 8.0) return "text-emerald-500 font-semibold";
@@ -358,7 +378,11 @@ export default function StudentMonitoringPage() {
         >
           <SelectTrigger className="h-8 w-[140px] text-xs font-semibold">
             <SelectValue>
-              {termFilter === "YEARLY" ? "Cả năm" : termFilter === "SEMESTER_1" ? "Học kỳ I" : "Học kỳ II"}
+              {termFilter === "YEARLY"
+                ? "Cả năm"
+                : termFilter === "SEMESTER_1"
+                  ? "Học kỳ I"
+                  : "Học kỳ II"}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -866,7 +890,9 @@ export default function StudentMonitoringPage() {
               </Label>
               <Select
                 value={exportTerm}
-                onValueChange={(val: "ALL" | "SEMESTER_1" | "SEMESTER_2" | null) => {
+                onValueChange={(
+                  val: "ALL" | "SEMESTER_1" | "SEMESTER_2" | null,
+                ) => {
                   if (val) {
                     setExportTerm(val);
                     if (val === "ALL") {
@@ -877,13 +903,23 @@ export default function StudentMonitoringPage() {
               >
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue placeholder="Chọn học kỳ">
-                    {exportTerm === "ALL" ? "Cả năm (Tổng hợp)" : exportTerm === "SEMESTER_1" ? "Học kỳ I" : "Học kỳ II"}
+                    {exportTerm === "ALL"
+                      ? "Cả năm (Tổng hợp)"
+                      : exportTerm === "SEMESTER_1"
+                        ? "Học kỳ I"
+                        : "Học kỳ II"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL" className="text-xs">Cả năm (Tổng hợp)</SelectItem>
-                  <SelectItem value="SEMESTER_1" className="text-xs">Học kỳ I</SelectItem>
-                  <SelectItem value="SEMESTER_2" className="text-xs">Học kỳ II</SelectItem>
+                  <SelectItem value="ALL" className="text-xs">
+                    Cả năm (Tổng hợp)
+                  </SelectItem>
+                  <SelectItem value="SEMESTER_1" className="text-xs">
+                    Học kỳ I
+                  </SelectItem>
+                  <SelectItem value="SEMESTER_2" className="text-xs">
+                    Học kỳ II
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -893,13 +929,16 @@ export default function StudentMonitoringPage() {
                 <Checkbox
                   id="include-subjects-checkbox"
                   checked={exportIncludeSubjects}
-                  onCheckedChange={(checked) => setExportIncludeSubjects(!!checked)}
+                  onCheckedChange={(checked) =>
+                    setExportIncludeSubjects(!!checked)
+                  }
                 />
                 <Label
                   htmlFor="include-subjects-checkbox"
                   className="text-xs font-semibold text-foreground cursor-pointer select-none"
                 >
-                  Xuất kèm các sheet chi tiết môn học (thành phần thường xuyên, giữa kỳ, cuối kỳ)
+                  Xuất kèm các sheet chi tiết môn học (thành phần thường xuyên,
+                  giữa kỳ, cuối kỳ)
                 </Label>
               </div>
             )}

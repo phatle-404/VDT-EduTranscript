@@ -19,7 +19,9 @@ export function getClassStudentStatusLabel(status: ClassStudentStatus): string {
   }
 }
 
-export function getClassStudentStatusBadge(status: ClassStudentStatus): React.ReactNode {
+export function getClassStudentStatusBadge(
+  status: ClassStudentStatus,
+): React.ReactNode {
   switch (status) {
     case ClassStudentStatus.ACTIVE:
       return (

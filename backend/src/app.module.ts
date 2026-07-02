@@ -2,23 +2,30 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
 import { PrismaModule } from './prisma/prisma.module';
 
-import { CONTROLLERS } from './controllers';
-import { SERVICES } from './services';
-import { REPOSITORIES } from './repositories';
+import { CONTROLLERS, ADMIN_CONTROLLERS } from './controllers';
+import { SERVICES, ADMIN_SERVICES } from './services';
+import { REPOSITORIES, ADMIN_REPOSITORIES } from './repositories';
 
 import { AuthGuard } from './common/guards/auth.guard';
 
 @Module({
   imports: [
-    // Đọc biến môi trường toàn cục từ .env
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    // Rate limiting toàn cục: 100 request / 60 giây
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 100,
+      },
+    ]),
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
@@ -31,16 +38,21 @@ import { AuthGuard } from './common/guards/auth.guard';
       }),
     }),
   ],
-  controllers: [AppController, ...CONTROLLERS],
+  controllers: [AppController, ...CONTROLLERS, ...ADMIN_CONTROLLERS],
   providers: [
     AppService,
     ...SERVICES,
     ...REPOSITORIES,
-    // Đăng ký AuthGuard làm global guard — áp dụng cho tất cả routes
-    // Dùng @Public() để bỏ qua guard cho các route công khai
+    ...ADMIN_SERVICES,
+    ...ADMIN_REPOSITORIES,
     {
       provide: APP_GUARD,
       useClass: AuthGuard,
+    },
+    // Đăng ký ThrottlerGuard — chạy SAU AuthGuard
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
   ],
 })

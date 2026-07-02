@@ -67,7 +67,10 @@ export function ActionMenuBar({
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="w-56 rounded-sm border border-border bg-popover p-1 shadow-md ring-1 ring-foreground/5 outline-none">
+        <DropdownMenuContent
+          align="end"
+          className="w-56 rounded-sm border border-border bg-popover p-1 shadow-md ring-1 ring-foreground/5 outline-none"
+        >
           <DropdownMenuItem
             onClick={onDownloadTemplate}
             className="rounded-sm text-xs py-1.5 px-2 hover:bg-secondary flex items-center gap-2 cursor-pointer font-medium"

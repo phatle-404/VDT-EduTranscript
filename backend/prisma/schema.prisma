@@ -55,6 +55,8 @@ model Student {
   year_summaries    StudentYearSummary[]
   user              User?                @relation(fields: [user_id], references: [id])
 
+  @@index([user_id])
+  @@index([deleted_at])
   @@map("Students")
 }
 
@@ -82,8 +84,10 @@ model Teacher {
   uploaded_medias      Media[]              @relation("MediaUploader")
   subject_assignments  SubjectAssignment[]
   approved_gradebooks  SubjectGradebook[]   @relation("ApprovedByTeacher")
+  teacher_subjects     TeacherSubject[]
   user                 User                 @relation(fields: [user_id], references: [id])
 
+  @@index([deleted_at])
   @@map("Teachers")
 }
 
@@ -139,13 +143,14 @@ model Ward {
 }
 
 model AcademicYear {
-  id             Int                  @id @default(autoincrement())
-  name           String               @unique
-  start_year     Int
-  end_year       Int
-  classes        Class[]
-  semesters      Semester[]
-  year_summaries StudentYearSummary[]
+  id                   Int                  @id @default(autoincrement())
+  name                 String               @unique
+  start_year           Int
+  end_year             Int
+  classes              Class[]
+  semesters            Semester[]
+  year_summaries       StudentYearSummary[]
+  school_year_subjects SchoolYearSubject[]
 
   @@map("AcademicYears")
 }
@@ -161,6 +166,7 @@ model Semester {
   term_summaries       StudentTermSummary[]
   subject_assignments  SubjectAssignment[]
 
+  @@index([academic_year_id])
   @@map("Semesters")
 }
 
@@ -172,6 +178,8 @@ model Subject {
   frequent_score_count Int                 @default(0)
   subject_type         SubjectType         @default(SECONDARY)
   subject_assignments  SubjectAssignment[]
+  teacher_subjects     TeacherSubject[]
+  school_year_subjects SchoolYearSubject[]
 
   @@map("Subjects")
 }
@@ -189,6 +197,8 @@ model Class {
   year_summaries       StudentYearSummary[]
   subject_assignments  SubjectAssignment[]
 
+  @@index([academic_year_id])
+  @@index([grade_level])
   @@map("Classes")
 }
 
@@ -202,6 +212,8 @@ model ClassStudent {
   class         Class              @relation(fields: [class_id], references: [id])
   student       Student            @relation(fields: [student_id], references: [id])
 
+  @@index([class_id])
+  @@index([student_id])
   @@map("ClassStudents")
 }
 
@@ -218,6 +230,9 @@ model HomeroomAssignment {
   semester           Semester  @relation(fields: [semester_id], references: [id])
   teacher            Teacher   @relation(fields: [teacher_id], references: [id])
 
+  @@index([teacher_id])
+  @@index([class_id])
+  @@index([semester_id])
   @@map("HomeroomAssignments")
 }
 
@@ -235,6 +250,11 @@ model SubjectAssignment {
   teacher            Teacher            @relation(fields: [teacher_id], references: [id])
   gradebooks         SubjectGradebook[]
 
+  @@unique([class_id, subject_id, semester_id])
+  @@index([teacher_id])
+  @@index([subject_id])
+  @@index([class_id])
+  @@index([semester_id])
   @@map("SubjectAssignments")
 }
 
@@ -253,6 +273,8 @@ model SubjectGradebook {
   subject_assignment     SubjectAssignment @relation(fields: [subject_assignment_id], references: [id])
 
   @@unique([subject_assignment_id])
+  @@index([approved_by_teacher_id])
+  @@index([status])
   @@map("SubjectGradebooks")
 }
 
@@ -274,6 +296,7 @@ model StudentGrade {
   dispute         GradeDispute?    @relation("GradeDisputes")
 
   @@unique([gradebook_id, student_id])
+  @@index([student_id])
   @@map("StudentGrades")
 }
 
@@ -312,6 +335,9 @@ model Media {
 
   uploaded_by_teacher    Teacher?       @relation("MediaUploader", fields: [uploaded_by_teacher_id], references: [id])
 
+  @@index([student_grade_id])
+  @@index([frequent_score_id])
+  @@index([uploaded_by_teacher_id])
   @@map("Medias")
 }
 
@@ -329,6 +355,8 @@ model StudentTermSummary {
   student       Student       @relation(fields: [student_id], references: [id])
 
   @@unique([student_id, class_id, semester_id])
+  @@index([class_id])
+  @@index([semester_id])
   @@map("StudentTermSummaries")
 }
 
@@ -345,6 +373,9 @@ model StudentYearSummary {
   class            Class         @relation(fields: [class_id], references: [id])
   student          Student       @relation(fields: [student_id], references: [id])
 
+  @@unique([student_id, class_id, academic_year_id])
+  @@index([class_id])
+  @@index([academic_year_id])
   @@map("StudentYearSummaries")
 }
 
@@ -354,6 +385,7 @@ model BlacklistToken {
   expires_at DateTime
   created_at DateTime @default(now())
 
+  @@index([expires_at])
   @@map("BlacklistTokens")
 }
 
@@ -513,7 +545,36 @@ model GradeDispute {
 
   student_grade     StudentGrade  @relation("GradeDisputes", fields: [student_grade_id], references: [id], onDelete: Cascade)
 
+  @@index([status])
   @@map("GradeDisputes")
+}
+
+model TeacherSubject {
+  id           Int          @id @default(autoincrement())
+  teacher_id   Int
+  subject_id   Int
+  grade_levels GradeLevel[]
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+
+  teacher      Teacher      @relation(fields: [teacher_id], references: [id], onDelete: Cascade)
+  subject      Subject      @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+
+  @@unique([teacher_id, subject_id])
+  @@map("TeacherSubjects")
+}
+
+model SchoolYearSubject {
+  id               Int          @id @default(autoincrement())
+  academic_year_id Int
+  subject_id       Int
+  created_at       DateTime     @default(now())
+
+  academic_year    AcademicYear @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  subject          Subject      @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+
+  @@unique([academic_year_id, subject_id])
+  @@map("SchoolYearSubjects")
 }
 
 enum DisputeStatus {

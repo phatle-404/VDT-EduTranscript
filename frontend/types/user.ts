@@ -105,4 +105,5 @@ export interface StudentProfileResponse extends BaseUserResponse {
   address?: Address | null;
 }
 
-export type UserProfileResponse = AdminProfileResponse | TeacherProfileResponse | StudentProfileResponse;
+export type UserProfileResponse =
+  AdminProfileResponse | TeacherProfileResponse | StudentProfileResponse;
