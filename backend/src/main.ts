@@ -60,7 +60,7 @@ async function bootstrap() {
   // Đăng ký Prisma Client Exception Filter toàn cục
   app.useGlobalFilters(new PrismaClientExceptionFilter());
 
-  // Cấu hình Swagger — chỉ bật ở dev
+  // Swagger setup — eager init, không block startup đáng kể
   if (isDev) {
     const config = new DocumentBuilder()
       .setTitle('VDT-EduTranscript API')

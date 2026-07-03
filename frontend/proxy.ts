@@ -1,31 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { decodeJwt } from "jose";
 
-interface JwtPayload {
-  exp?: number;
-  role?: string;
-  sub?: number;
-}
-
-// Hàm giải mã JWT payload mà không cần verify chữ ký (phù hợp chạy trong Edge Runtime của Proxy)
-function parseJwt(token: string): JwtPayload | null {
-  try {
-    const base64Url = token.split(".")[1];
-    if (!base64Url) return null;
-    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join(""),
-    );
-    return JSON.parse(jsonPayload) as JwtPayload;
-  } catch {
-    return null;
-  }
-}
-
-function isTokenExpired(payload: JwtPayload | null): boolean {
+function isTokenExpired(payload: { exp?: number } | null): boolean {
   if (!payload || !payload.exp) return true;
   const now = Math.floor(Date.now() / 1000);
   return payload.exp < now;
@@ -43,7 +20,14 @@ export function proxy(request: NextRequest) {
 
   const isAuthRoute = pathname.startsWith("/auth");
 
-  const payload = token ? parseJwt(token) : null;
+  let payload: { exp?: number; role?: string; sub?: number } | null = null;
+  try {
+    payload = token
+      ? (decodeJwt(token) as { exp?: number; role?: string; sub?: number })
+      : null;
+  } catch {
+    payload = null;
+  }
   const isExpired = token ? isTokenExpired(payload) : true;
 
   // 2. Nếu chưa đăng nhập hoặc token hết hạn mà truy cập route được bảo vệ

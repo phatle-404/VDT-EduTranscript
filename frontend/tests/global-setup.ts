@@ -4,7 +4,7 @@ const BASE_URL = process.env.BASE_URL ?? "http://localhost:5173";
 const TEACHER_USERNAME = process.env.TEST_TEACHER_USERNAME ?? "teacher01";
 const TEACHER_PASSWORD = process.env.TEST_TEACHER_PASSWORD ?? "Teacher@123";
 
-async function globalSetup(_config: FullConfig) {
+async function globalSetup(_: FullConfig) {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();

@@ -38,5 +38,10 @@ skills-lock.json
 #Backup & Seed Data
 backend/backup_data.json
 backend/scripts/
+backend/backups/
+backups/
 *seed*.sql
 *backup*.json
+
+# Build
+.next/

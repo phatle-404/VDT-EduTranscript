@@ -1,4 +1,4 @@
-﻿-- Add indexes for Students
+-- Add indexes for Students
 CREATE INDEX IF NOT EXISTS "Students_user_id_idx" ON "Students"("user_id");
 CREATE INDEX IF NOT EXISTS "Students_deleted_at_idx" ON "Students"("deleted_at");
 

@@ -1,8 +1,20 @@
+import dynamic from "next/dynamic";
+
 export { ActionButtons } from "./ActionButtons";
-export { ExportDialog } from "./ExportDialog";
 export { FilterBar } from "./FilterBar";
-export { GradeTable } from "./GradeTable";
 export { ImportDialog } from "./ImportDialog";
 export { SubjectTabs } from "./SubjectTabs";
 export { UnsavedWarning } from "./UnsavedWarning";
-export { ProofModal } from "./ProofModal";
+
+export const GradeTable = dynamic(
+  () => import("./GradeTable").then((m) => m.GradeTable),
+  { ssr: false },
+);
+export const ExportDialog = dynamic(
+  () => import("./ExportDialog").then((m) => m.ExportDialog),
+  { ssr: false },
+);
+export const ProofModal = dynamic(
+  () => import("./ProofModal").then((m) => m.ProofModal),
+  { ssr: false },
+);

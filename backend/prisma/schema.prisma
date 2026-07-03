@@ -21,6 +21,7 @@ model User {
   subject_assignments_created  SubjectAssignment[]  @relation("SubjectCreatedBy")
   teacher                      Teacher?
 
+  @@index([role, is_active])
   @@map("Users")
 }
 
@@ -112,6 +113,7 @@ model Address {
   province      Province    @relation(fields: [province_code], references: [code])
   ward          Ward?       @relation(fields: [ward_code], references: [code])
 
+  @@index([province_code])
   @@map("Addresses")
 }
 
@@ -151,6 +153,7 @@ model AcademicYear {
   semesters            Semester[]
   year_summaries       StudentYearSummary[]
   school_year_subjects SchoolYearSubject[]
+  class_subjects       ClassSubject[]
 
   @@map("AcademicYears")
 }
@@ -177,9 +180,11 @@ model Subject {
   evaluation_type      EvaluationType
   frequent_score_count Int                 @default(0)
   subject_type         SubjectType         @default(SECONDARY)
+  grade_levels         GradeLevel[]        @default([GRADE_10, GRADE_11, GRADE_12])
   subject_assignments  SubjectAssignment[]
   teacher_subjects     TeacherSubject[]
   school_year_subjects SchoolYearSubject[]
+  class_subjects       ClassSubject[]
 
   @@map("Subjects")
 }
@@ -196,6 +201,7 @@ model Class {
   term_summaries       StudentTermSummary[]
   year_summaries       StudentYearSummary[]
   subject_assignments  SubjectAssignment[]
+  class_subjects       ClassSubject[]
 
   @@index([academic_year_id])
   @@index([grade_level])
@@ -213,6 +219,7 @@ model ClassStudent {
   student       Student            @relation(fields: [student_id], references: [id])
 
   @@index([class_id])
+  @@index([class_id, status])
   @@index([student_id])
   @@map("ClassStudents")
 }
@@ -296,6 +303,7 @@ model StudentGrade {
   dispute         GradeDispute?    @relation("GradeDisputes")
 
   @@unique([gradebook_id, student_id])
+  @@index([gradebook_id])
   @@index([student_id])
   @@map("StudentGrades")
 }
@@ -310,6 +318,7 @@ model FrequentScore {
   student_grade    StudentGrade @relation(fields: [student_grade_id], references: [id])
   score_proofs     Media[]      @relation("FrequentScoreProofs")
 
+  @@index([student_grade_id])
   @@unique([student_grade_id, score_index])
   @@map("FrequentScores")
 }
@@ -575,6 +584,24 @@ model SchoolYearSubject {
 
   @@unique([academic_year_id, subject_id])
   @@map("SchoolYearSubjects")
+}
+
+model ClassSubject {
+  id               Int          @id @default(autoincrement())
+  class_id         Int
+  subject_id       Int
+  academic_year_id Int
+  is_active        Boolean      @default(true)
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  class         Class         @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  subject       Subject       @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  academic_year AcademicYear  @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+
+  @@unique([class_id, subject_id, academic_year_id])
+  @@index([class_id, academic_year_id])
+  @@map("ClassSubjects")
 }
 
 enum DisputeStatus {
