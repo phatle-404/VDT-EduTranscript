@@ -8,7 +8,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { UserPlus, Edit2, FileText } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { UserPlus, Edit2, FileText, Loader2 } from "lucide-react";
 import { getClassStudentStatusBadge } from "@/enums/class-student-statuses";
 import { StudentInClass, StudentDetail } from "@/types";
 import { cn } from "@/lib/utils";
@@ -115,9 +116,18 @@ export default function StudentDialog({
           </div>
         </div>
 
-        {/* View Mode UI */}
+        {/* Content Area */}
         <div className="p-6">
-          {mode === "view" && detailedStudent ? (
+          {mode !== "add" && !detailedStudent ? (
+            <div className="flex items-center justify-center py-16">
+              <div className="flex flex-col items-center gap-3">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <p className="text-xs text-muted-foreground font-medium">
+                  Đang tải hồ sơ...
+                </p>
+              </div>
+            </div>
+          ) : mode === "view" && detailedStudent ? (
             <div className="space-y-6">
               <StudentDetailView student={detailedStudent} isDialog />
               <div className="flex items-center justify-end border-t border-border pt-4 mt-6">
@@ -131,7 +141,6 @@ export default function StudentDialog({
               </div>
             </div>
           ) : (
-            /* Form UI (dùng cho Add và Edit) */
             <StudentEditForm
               student={detailedStudent}
               mode={mode as "add" | "edit"}

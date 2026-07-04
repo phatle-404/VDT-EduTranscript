@@ -30,9 +30,11 @@ export function AccountsDataTable() {
   const [page, setPage] = React.useState(1);
   const [size, setSize] = React.useState(10);
   const [search, setSearch] = React.useState("");
+  const [startDate, setStartDate] = React.useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = React.useState<Date | undefined>(undefined);
   const [role, setRole] = React.useState<Role | "">("");
   const [sortField, setSortField] = React.useState<
-    "username" | "full_name" | null
+    "username" | "full_name" | "created_at" | null
   >(null);
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
   const [loading, setLoading] = React.useState(true);
@@ -64,6 +66,8 @@ export function AccountsDataTable() {
           role: role || undefined,
           sort_by: sortField || undefined,
           sort_order: sortDir,
+          start_date: startDate ? startDate.toISOString() : undefined,
+          end_date: endDate ? endDate.toISOString() : undefined,
         });
         if (!cancelled) {
           setUsers(res.data);
@@ -86,7 +90,7 @@ export function AccountsDataTable() {
     return () => {
       cancelled = true;
     };
-  }, [page, size, search, role, sortField, sortDir, refreshKey]);
+  }, [page, size, search, role, sortField, sortDir, startDate, endDate, refreshKey]);
 
   const handleSearch = (value: string) => {
     setSearch(value);
@@ -98,7 +102,7 @@ export function AccountsDataTable() {
     setPage(1);
   };
 
-  const handleSort = (field: "username" | "full_name") => {
+  const handleSort = (field: "username" | "full_name" | "created_at") => {
     if (sortField === field) {
       setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
@@ -152,6 +156,10 @@ export function AccountsDataTable() {
             search={search}
             onSearchChange={handleSearch}
             onAdd={handleAdd}
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={(d) => { setStartDate(d); setPage(1); }}
+            onEndDateChange={(d) => { setEndDate(d); setPage(1); }}
           />
         </CardContent>
       </Card>

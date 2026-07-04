@@ -37,6 +37,8 @@ export interface AdminUser {
   role: Role;
   is_active: boolean;
   created_at: string;
+  updated_at?: string;
+  gender?: string;
   detail_info?: AdminUserDetailInfoStudent | AdminUserDetailInfoTeacher | null;
 }
 
@@ -75,6 +77,7 @@ export interface AdminUpdateUserRequest {
   full_name?: string;
   password?: string;
   is_active?: boolean;
+  gender?: string;
   subject_id?: number;
   grade_levels?: string[];
   class_id?: number;

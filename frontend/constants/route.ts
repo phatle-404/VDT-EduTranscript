@@ -39,6 +39,10 @@ export const API_ROUTES = {
       mediaId: number | string,
     ) => `/gradebook/${assignmentId}/students/${studentId}/proofs/${mediaId}`,
   },
+  STUDENT_PORTAL: {
+    PROFILE: "/student-portal/profile",
+    TRANSCRIPTS: "/student-portal/transcripts",
+  },
   ADDRESS: {
     PROVINCES: "/addresses/provinces",
     WARDS: (provinceCode: string | number) =>

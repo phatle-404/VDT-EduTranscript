@@ -16,3 +16,4 @@ export * from './admin-subject.dto';
 export * from './admin-year-subject.dto';
 export * from './admin-class.dto';
 export * from './admin-assignment.dto';
+export * from './student-portal.dto';

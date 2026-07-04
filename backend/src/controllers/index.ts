@@ -7,6 +7,8 @@ import { CurriculumController } from './curriculum.controller';
 import { StudentListController } from './student-list.controller';
 import { StudentMonitoringController } from './student-monitoring.controller';
 
+import { StudentPortalController } from './student-portal.controller';
+
 export const CONTROLLERS = [
   AuthController,
   UserController,
@@ -16,6 +18,7 @@ export const CONTROLLERS = [
   TeacherBookController,
   StudentListController,
   StudentMonitoringController,
+  StudentPortalController,
 ];
 
 import { AdminUserController } from './admin-user.controller';

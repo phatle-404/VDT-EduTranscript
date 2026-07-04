@@ -500,7 +500,7 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
             <Table className="border-collapse">
               <TableHeader className="bg-muted/40">
                 <TableRow className="hover:bg-transparent border-b border-border">
-                  <TableHead rowSpan={2} className="w-[48px] text-center">
+                  <TableHead rowSpan={2} className="w-[48px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">
                     <Checkbox
                       checked={isAllSelected}
                       onCheckedChange={handleSelectAll}
@@ -509,65 +509,65 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[100px] text-xs font-bold text-foreground text-center"
+                    className="w-[100px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center"
                   >
                     Mã môn
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="min-w-0 flex-1 text-xs font-bold text-foreground text-left"
+                    className="min-w-0 flex-1 text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-left"
                   >
                     Tên môn học
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[160px] text-xs font-bold text-foreground text-center"
+                    className="w-[160px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center"
                   >
                     Loại môn
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[160px] text-xs font-bold text-foreground text-center"
+                    className="w-[160px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center"
                   >
                     Kiểu môn
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[220px] text-xs font-bold text-foreground text-center"
+                    className="w-[220px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center"
                   >
                     Khối
                   </TableHead>
                   <TableHead
                     colSpan={3}
-                    className="text-center text-[10px] font-bold text-foreground uppercase tracking-wider py-2 border-b border-border"
+                    className="text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 border-b border-border"
                   >
                     Điểm đánh giá
                   </TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[80px] text-center text-xs font-medium text-muted-foreground font-normal"
+                    className="w-[80px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3"
                   >
                     Kích hoạt
                   </TableHead>
                 </TableRow>
                 <TableRow className="hover:bg-transparent border-b border-border">
-                  <TableHead className="w-[70px] text-center text-xs font-bold text-foreground py-1.5">
+                  <TableHead className="w-[70px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">
                     ĐĐGTX
                   </TableHead>
-                  <TableHead className="w-[60px] text-center text-xs font-bold text-foreground py-1.5">
+                  <TableHead className="w-[60px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">
                     ĐĐGGK
                   </TableHead>
-                  <TableHead className="w-[60px] text-center text-xs font-bold text-foreground py-1.5">
+                  <TableHead className="w-[60px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">
                     ĐĐGCK
                   </TableHead>
                 </TableRow>
               </TableHeader>
 
-              <TableBody>
+              <TableBody className="text-xs text-foreground">
                 {loading ? (
                   <TableRow>
                     <TableCell colSpan={colSpan} className="h-32 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
                         <span>Đang tải danh mục môn học...</span>
                       </div>
@@ -577,7 +577,7 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
                   <TableRow>
                     <TableCell
                       colSpan={colSpan}
-                      className="h-24 text-center text-sm text-muted-foreground"
+                      className="h-24 text-center text-xs text-muted-foreground"
                     >
                       Chưa có cấu hình môn học nào. Nhấp vào &ldquo;Thêm
                       môn&rdquo; để tạo mới.
@@ -587,7 +587,7 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
                   <TableRow>
                     <TableCell
                       colSpan={colSpan}
-                      className="h-24 text-center text-sm text-muted-foreground"
+                      className="h-24 text-center text-xs text-muted-foreground"
                     >
                       Không tìm thấy môn học phù hợp với bộ lọc.
                     </TableCell>

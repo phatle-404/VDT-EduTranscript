@@ -14,14 +14,25 @@ export class AdminUserRepository {
       search,
       role,
       is_active,
+      start_date,
+      end_date,
       sort_by = 'created_at',
       sort_order = 'desc',
     } = query;
+
+    const dateFilter =
+      start_date || end_date
+        ? {
+            ...(start_date && { gte: start_date }),
+            ...(end_date && { lte: end_date }),
+          }
+        : undefined;
 
     const where: Prisma.UserWhereInput = {
       deleted_at: null,
       ...(role && { role }),
       ...(is_active !== undefined && { is_active }),
+      ...(dateFilter && { created_at: dateFilter }),
       ...(search && {
         OR: [
           { username: { contains: search, mode: 'insensitive' } },
@@ -52,9 +63,11 @@ export class AdminUserRepository {
           role: true,
           is_active: true,
           created_at: true,
+          updated_at: true,
           student: {
             select: {
               student_code: true,
+              gender: true,
               class_students: {
                 where: { status: 'ACTIVE' },
                 select: {
@@ -67,6 +80,7 @@ export class AdminUserRepository {
           teacher: {
             select: {
               teacher_code: true,
+              gender: true,
               teacher_subjects: {
                 select: {
                   subject: { select: { name: true } },
@@ -172,6 +186,30 @@ export class AdminUserRepository {
         teacher_id_subject_id: { teacher_id: teacherId, subject_id: subjectId },
       },
       data,
+    });
+  }
+
+  async updateStudentGender(
+    userId: number,
+    gender: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.student.updateMany({
+      where: { user_id: userId },
+      data: { gender: gender as any },
+    });
+  }
+
+  async updateTeacherGender(
+    userId: number,
+    gender: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.teacher.updateMany({
+      where: { user_id: userId },
+      data: { gender: gender as any },
     });
   }
 

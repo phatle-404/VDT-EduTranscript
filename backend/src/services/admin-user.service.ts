@@ -43,9 +43,11 @@ export class AdminUserService {
 
     const data: AdminUserListItemDto[] = users.map((u) => {
       let detailInfo: AdminUserListItemDto['detail_info'] = null;
+      let gender: string | undefined;
 
       if (u.role === 'STUDENT' && u.student) {
         const cs = u.student.class_students?.[0];
+        gender = u.student.gender;
         detailInfo = {
           student_code: u.student.student_code,
           class_name: cs?.class?.name ?? '',
@@ -53,6 +55,7 @@ export class AdminUserService {
         };
       } else if (u.role === 'TEACHER' && u.teacher) {
         const ts = u.teacher.teacher_subjects?.[0];
+        gender = u.teacher.gender;
         detailInfo = {
           teacher_code: u.teacher.teacher_code,
           subject_name: ts?.subject?.name ?? '',
@@ -67,6 +70,8 @@ export class AdminUserService {
         role: u.role,
         is_active: u.is_active,
         created_at: u.created_at,
+        updated_at: u.updated_at,
+        gender,
         detail_info: detailInfo,
       };
     });
@@ -332,6 +337,14 @@ export class AdminUserService {
 
     if (Object.keys(updateData).length > 0) {
       await this.userRepo.updateUser(userId, updateData);
+    }
+
+    if (dto.gender !== undefined && user.role === 'STUDENT') {
+      await this.userRepo.updateStudentGender(userId, dto.gender);
+    }
+
+    if (dto.gender !== undefined && user.role === 'TEACHER') {
+      await this.userRepo.updateTeacherGender(userId, dto.gender);
     }
 
     const updatedUser = await this.userRepo.findUserById(userId);

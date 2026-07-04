@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -12,13 +12,17 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { getRoleBadge } from "@/enums/role";
+import { format } from "date-fns";
+import { vi } from "date-fns/locale";
 import type { AdminUser } from "@/types/admin";
+
+type SortField = "username" | "full_name" | "created_at";
 
 interface AccountsTableProps {
   users: AdminUser[];
-  sortField: "username" | "full_name" | null;
+  sortField: SortField | null;
   sortDir: "asc" | "desc";
-  onSort: (field: "username" | "full_name") => void;
+  onSort: (field: SortField) => void;
   onEdit: (user: AdminUser) => void;
   onDelete: (user: AdminUser) => void;
 }
@@ -63,11 +67,11 @@ export function AccountsTable({
       <Table className="border-collapse">
         <TableHeader className="bg-muted/40">
           <TableRow className="hover:bg-transparent border-b border-border">
-            <TableHead className="w-[60px] text-center text-xs font-bold text-foreground">
+            <TableHead className="w-[60px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3">
               STT
             </TableHead>
             <TableHead
-              className="w-[180px] text-xs font-bold text-foreground cursor-pointer hover:bg-secondary transition-colors select-none text-center"
+              className="w-[180px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 cursor-pointer hover:bg-secondary transition-colors select-none text-center"
               onClick={() => onSort("username")}
             >
               <div className="flex items-center gap-1.5 justify-center">
@@ -84,7 +88,7 @@ export function AccountsTable({
               </div>
             </TableHead>
             <TableHead
-              className="w-[220px] text-xs font-bold text-foreground cursor-pointer hover:bg-secondary transition-colors select-none text-center"
+              className="w-[220px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 cursor-pointer hover:bg-secondary transition-colors select-none text-center"
               onClick={() => onSort("full_name")}
             >
               <div className="flex items-center gap-1.5 justify-center">
@@ -100,23 +104,43 @@ export function AccountsTable({
                 )}
               </div>
             </TableHead>
-            <TableHead className="w-[120px] text-xs font-bold text-foreground text-center">
+            <TableHead className="w-[120px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">
               Vai trò
             </TableHead>
-            <TableHead className="text-xs font-bold text-foreground text-center">
+            <TableHead className="text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">
               Chi tiết
             </TableHead>
-            <TableHead className="w-[100px] text-xs font-bold text-foreground text-center">
+            <TableHead
+              className="w-[140px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 cursor-pointer hover:bg-secondary transition-colors select-none text-center"
+              onClick={() => onSort("created_at")}
+            >
+              <div className="flex items-center gap-1.5 justify-center">
+                <span className="tabular-nums">Ngày tạo</span>
+                {sortField === "created_at" ? (
+                  sortDir === "asc" ? (
+                    <ArrowUp className="h-3 w-3 text-primary" />
+                  ) : (
+                    <ArrowDown className="h-3 w-3 text-primary" />
+                  )
+                ) : (
+                  <ArrowUpDown className="h-3 w-3 text-muted-foreground opacity-40" />
+                )}
+              </div>
+            </TableHead>
+            <TableHead className="w-[140px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">
+              <span className="tabular-nums">Cập nhật</span>
+            </TableHead>
+            <TableHead className="w-[100px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">
               Thao tác
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="text-xs text-foreground">
           {users.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={6}
-                className="h-24 text-center text-sm text-muted-foreground"
+                colSpan={8}
+                className="h-24 text-center text-xs text-muted-foreground"
               >
                 Không tìm thấy tài khoản nào.
               </TableCell>
@@ -125,22 +149,32 @@ export function AccountsTable({
             users.map((user, index) => (
               <TableRow
                 key={user.id}
-                className="hover:bg-muted/30 border-b border-border"
+                className="hover:bg-muted/50 border-b border-border transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm"
               >
-                <TableCell className="text-center text-sm text-muted-foreground font-mono">
+                <TableCell className="text-center font-mono text-muted-foreground font-medium text-xs">
                   {index + 1}
                 </TableCell>
-                <TableCell className="text-sm font-mono text-foreground font-semibold">
+                <TableCell className="font-mono text-[11px] text-primary font-bold">
                   {user.username}
                 </TableCell>
-                <TableCell className="text-sm font-medium text-foreground">
+                <TableCell className="font-bold text-foreground text-xs">
                   {user.full_name}
                 </TableCell>
                 <TableCell className="align-middle">
                   {getRoleBadge(user.role)}
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
+                <TableCell className="font-medium text-muted-foreground text-xs">
                   {getDetails(user)}
+                </TableCell>
+                <TableCell className="font-medium text-muted-foreground tabular-nums text-xs">
+                  {user.created_at
+                    ? format(new Date(user.created_at), "dd/MM/yyyy HH:mm", { locale: vi })
+                    : "-"}
+                </TableCell>
+                <TableCell className="font-medium text-muted-foreground tabular-nums text-xs">
+                  {user.updated_at
+                    ? format(new Date(user.updated_at), "dd/MM/yyyy HH:mm", { locale: vi })
+                    : "-"}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center justify-center gap-1">

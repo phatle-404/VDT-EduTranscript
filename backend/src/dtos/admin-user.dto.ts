@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsOptional,
   IsBoolean,
+  IsDate,
   MinLength,
   Matches,
   IsArray,
@@ -51,6 +52,18 @@ export class GetAdminUsersQueryDto {
   @Type(() => Boolean)
   @IsBoolean()
   is_active?: boolean;
+
+  @ApiPropertyOptional({ description: 'Lọc từ ngày (ISO string hoặc yyyy-MM-dd)' })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  start_date?: Date;
+
+  @ApiPropertyOptional({ description: 'Lọc đến ngày (ISO string hoặc yyyy-MM-dd)' })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  end_date?: Date;
 
   @ApiPropertyOptional({
     default: 'created_at',
@@ -169,6 +182,11 @@ export class UpdateAdminUserDto {
   @IsBoolean()
   is_active?: boolean;
 
+  @ApiPropertyOptional({ enum: Gender, description: 'Giới tính' })
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
   // TEACHER fields
   @ApiPropertyOptional({ description: 'Đổi môn dạy (cập nhật TeacherSubject)' })
   @IsOptional()
@@ -238,6 +256,12 @@ export class AdminUserListItemDto {
 
   @ApiProperty()
   created_at!: Date;
+
+  @ApiProperty()
+  updated_at!: Date;
+
+  @ApiPropertyOptional()
+  gender?: string;
 
   @ApiPropertyOptional({ type: AdminUserDetailInfoStudentDto })
   detail_info?:

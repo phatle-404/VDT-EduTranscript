@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Role, getRoleLabel } from "@/enums/role";
+import { Gender, getGenderLabel } from "@/enums/gender";
 import { adminUserService } from "@/services/admin-user";
 import { adminSubjectService } from "@/services/admin-subject";
 import { adminClassService } from "@/services/admin-class";
@@ -40,11 +41,6 @@ const GRADE_LABELS: Record<string, string> = {
   GRADE_11: "Khối 11",
   GRADE_12: "Khối 12",
 };
-
-const GENDER_OPTIONS = [
-  { value: "MALE", label: "Nam" },
-  { value: "FEMALE", label: "Nữ" },
-];
 
 export function AccountFormDialog({
   open,
@@ -87,7 +83,7 @@ export function AccountFormDialog({
         setRole(user.role);
         setIsActive(user.is_active);
         setPhone("");
-        setGender("");
+        setGender(user.gender || "MALE");
         setStudentCode("");
         setSelectedClassId(null);
         setSelectedSubjectId(null);
@@ -148,6 +144,7 @@ export function AccountFormDialog({
           full_name: fullName,
           ...(password ? { password } : {}),
           is_active: isActive,
+          gender: gender || undefined,
         });
         toast.success("Cập nhật tài khoản thành công!");
       } else {
@@ -205,7 +202,7 @@ export function AccountFormDialog({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={isEdit}
-                placeholder="Ít nhất 4 ký tự, alphanumeric và underscore"
+                placeholder="Ít nhất 4 ký tự"
                 required
                 minLength={4}
               />
@@ -245,7 +242,7 @@ export function AccountFormDialog({
                 onValueChange={(v) => setRole(v as Role)}
                 disabled={isEdit}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue>{getRoleLabel(role)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -259,37 +256,36 @@ export function AccountFormDialog({
             </div>
           </div>
 
-          {!isEdit && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="phone">Số điện thoại</Label>
-                <Input
-                  id="phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Nhập số điện thoại"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Giới tính</Label>
-                <Select
-                  value={gender}
-                  onValueChange={(v) => setGender(v ?? "MALE")}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn giới tính..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GENDER_OPTIONS.map((g) => (
-                      <SelectItem key={g.value} value={g.value}>
-                        {g.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="phone">Số điện thoại</Label>
+              <Input
+                id="phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={isEdit ? "Nhập số điện thoại" : "Nhập số điện thoại"}
+                disabled={isEdit}
+              />
             </div>
-          )}
+            <div className="space-y-2">
+              <Label>Giới tính</Label>
+              <Select
+                value={gender}
+                onValueChange={(v) => setGender(v ?? "MALE")}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>{gender ? getGenderLabel(gender as Gender) : "Chọn giới tính..."}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.values(Gender).map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {getGenderLabel(g)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
           {isEdit && (
             <div className="flex items-center gap-2">
@@ -328,7 +324,7 @@ export function AccountFormDialog({
                       value={selectedClassId?.toString() || ""}
                       onValueChange={(v) => setSelectedClassId(Number(v))}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue placeholder="Chọn lớp..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -365,13 +361,13 @@ export function AccountFormDialog({
                     </div>
                     <div className="space-y-2">
                       <Label>Môn dạy</Label>
-                      <Select
-                        value={selectedSubjectId?.toString() || ""}
-                        onValueChange={(v) => setSelectedSubjectId(Number(v))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Chọn môn..." />
-                        </SelectTrigger>
+                    <Select
+                      value={selectedSubjectId?.toString() || ""}
+                      onValueChange={(v) => setSelectedSubjectId(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Chọn môn..." />
+                      </SelectTrigger>
                         <SelectContent>
                           {subjects.map((s) => (
                             <SelectItem key={s.id} value={s.id.toString()}>
@@ -416,7 +412,7 @@ export function AccountFormDialog({
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading} className="active:scale-[0.98] transition-all">
               {loading ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo mới"}
             </Button>
           </DialogFooter>

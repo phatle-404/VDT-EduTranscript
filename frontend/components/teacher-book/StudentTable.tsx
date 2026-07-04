@@ -254,7 +254,7 @@ export function StudentTable({
                       <div className="min-w-0">
                         <Link
                           href={`/teacher/teacher-book/manage-student/${student.class_student_id}`}
-                          className="font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer truncate block"
+                          className="font-bold text-primary hover:text-primary/80 hover:underline transition-colors cursor-pointer truncate block"
                         >
                           {student.full_name}
                         </Link>

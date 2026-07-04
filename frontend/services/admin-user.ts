@@ -14,6 +14,8 @@ export const adminUserService = {
     role?: string;
     sort_by?: string;
     sort_order?: string;
+    start_date?: string;
+    end_date?: string;
   }): Promise<AdminUserListResponse> => {
     const response = await axiosInstance.get<AdminUserListResponse>(
       API_ROUTES.ADMIN.USERS,

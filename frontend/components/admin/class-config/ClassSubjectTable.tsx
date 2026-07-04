@@ -326,37 +326,37 @@ export function ClassSubjectTable({
                 <TableRow className="hover:bg-transparent border-b border-border">
                   <TableHead
                     rowSpan={2}
-                    className="w-[48px] text-center text-xs font-bold text-foreground"
+                    className="w-[48px] text-center text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3"
                   ></TableHead>
                   <TableHead
                     rowSpan={2}
-                    className="w-[320px] text-xs font-bold text-foreground"
+                    className="w-[320px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3"
                   >
                     Môn học
                   </TableHead>
                   <TableHead
                     colSpan={2}
-                    className="text-xs font-bold text-foreground text-center border-l border-border"
+                    className="text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center border-l border-border"
                   >
                     Giáo viên phụ trách
                   </TableHead>
                 </TableRow>
                 <TableRow className="hover:bg-transparent border-b border-border">
-                  <TableHead className="w-[48px] text-center" />
-                  <TableHead className="w-[220px] text-xs font-bold text-foreground text-center border-l border-border">
+                  <TableHead className="w-[48px] text-center py-3" />
+                  <TableHead className="w-[220px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center border-l border-border">
                     Học kỳ 1
                   </TableHead>
-                  <TableHead className="w-[220px] text-xs font-bold text-foreground text-center">
+                  <TableHead className="w-[220px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center">
                     Học kỳ 2
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+                <TableBody className="text-xs text-foreground">
                 {loading ? (
                   <TableRow>
                     <TableCell
                       colSpan={4}
-                      className="h-24 text-center text-sm text-muted-foreground"
+                      className="h-24 text-center text-xs text-muted-foreground"
                     >
                       <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
                     </TableCell>
@@ -365,7 +365,7 @@ export function ClassSubjectTable({
                   <TableRow>
                     <TableCell
                       colSpan={4}
-                      className="h-24 text-center text-sm text-muted-foreground"
+                      className="h-24 text-center text-xs text-muted-foreground"
                     >
                       Không có môn học nào.
                     </TableCell>

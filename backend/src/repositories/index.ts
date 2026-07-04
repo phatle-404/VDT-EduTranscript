@@ -6,6 +6,7 @@ export * from './curriculum.repository';
 export * from './teacher-book-shared.repository';
 export * from './student-list.repository';
 export * from './student-monitoring.repository';
+export * from './student-portal.repository';
 
 import { UserRepository } from './user.repository';
 import { BlacklistRepository } from './blacklist.repository';

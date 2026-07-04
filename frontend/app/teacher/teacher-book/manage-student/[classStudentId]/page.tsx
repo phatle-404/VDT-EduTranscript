@@ -167,7 +167,7 @@ export default function StudentDetailPage({ params }: PageProps) {
         <Button
           variant="outline"
           onClick={() => router.push("/teacher/teacher-book/manage-student")}
-          className="h-9 rounded-sm border-border bg-card hover:bg-secondary hover:text-primary hover:border-primary/30 gap-1.5 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-sm"
+          className="h-9 rounded-sm border-border bg-card hover:bg-secondary hover:text-primary hover:border-primary/30 gap-1.5 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-sm group"
         >
           <ArrowLeft className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
           Quay lại danh sách
@@ -197,7 +197,6 @@ export default function StudentDetailPage({ params }: PageProps) {
                 </AvatarFallback>
               </Avatar>
 
-              {/* Hover Camera Icon (Upload Coming Soon) */}
               {/* Hover Camera Icon (Upload Coming Soon) */}
               <Tooltip>
                 <TooltipTrigger
@@ -243,7 +242,7 @@ export default function StudentDetailPage({ params }: PageProps) {
               <Button
                 variant="outline"
                 onClick={() => setIsEditMode(true)}
-                className="h-9 rounded-sm border-border bg-card hover:bg-secondary hover:text-primary hover:border-primary/30 gap-1.5 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-sm shrink-0"
+                className="h-9 rounded-sm border-border bg-card hover:bg-secondary hover:text-primary hover:border-primary/30 gap-1.5 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-sm shrink-0 group"
               >
                 <Edit2 className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                 Sửa hồ sơ
@@ -254,9 +253,11 @@ export default function StudentDetailPage({ params }: PageProps) {
       </Card>
 
       {/* ── Custom Border Bottom Tabs ────────────── */}
-      <div className="border-b border-border bg-secondary/5 px-4 flex gap-1">
+      <div className="border-b border-border bg-secondary/5 px-4 flex gap-1" role="tablist">
         <button
           onClick={() => setActiveTab("general")}
+          role="tab"
+          aria-selected={activeTab === "general"}
           className={cn(
             "px-4 py-3 text-xs font-bold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
             activeTab === "general"
@@ -269,6 +270,8 @@ export default function StudentDetailPage({ params }: PageProps) {
 
         <button
           onClick={() => setActiveTab("family")}
+          role="tab"
+          aria-selected={activeTab === "family"}
           className={cn(
             "px-4 py-3 text-xs font-bold border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-200",
             activeTab === "family"

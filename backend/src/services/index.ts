@@ -7,6 +7,7 @@ export * from './curriculum.service';
 export * from './teacher-context.service';
 export * from './student-list.service';
 export * from './student-monitoring.service';
+export * from './student-portal.service';
 
 import { AuthService } from './auth.service';
 import { UserService } from './user.service';
@@ -21,6 +22,8 @@ import { StudentListRepository } from '../repositories/student-list.repository';
 import { StudentListService } from './student-list.service';
 import { StudentMonitoringRepository } from '../repositories/student-monitoring.repository';
 import { StudentMonitoringService } from './student-monitoring.service';
+import { StudentPortalService } from './student-portal.service';
+import { StudentPortalRepository } from '../repositories/student-portal.repository';
 
 export const SERVICES = [
   AuthService,
@@ -36,6 +39,8 @@ export const SERVICES = [
   StudentListService,
   StudentMonitoringRepository,
   StudentMonitoringService,
+  StudentPortalRepository,
+  StudentPortalService,
 ];
 
 import { AdminUserService } from './admin-user.service';

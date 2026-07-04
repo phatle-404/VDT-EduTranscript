@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { Providers } from "./providers";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -74,9 +75,16 @@ export default function RootLayout({
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <AuthProvider>
-          <TooltipProvider>{children}</TooltipProvider>
-        </AuthProvider>
+        <a href="#main-content" className="skip-link">
+          Chuyển đến nội dung chính
+        </a>
+        <Providers>
+          <AuthProvider>
+            <TooltipProvider>
+              <div id="main-content">{children}</div>
+            </TooltipProvider>
+          </AuthProvider>
+        </Providers>
         <Toaster richColors position="top-right" />
       </body>
     </html>
