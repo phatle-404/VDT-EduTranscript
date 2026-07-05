@@ -45,3 +45,9 @@ backups/
 
 # Build
 .next/
+docker-jmeter-deployment.md
+
+# Environments
+.env
+.env.docker
+.env.local
