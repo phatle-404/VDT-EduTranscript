@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminSubjectService } from '../services/admin-subject.service';
-import { AdminSubjectRepository } from '../repositories/admin-subject.repository';
+import { AdminSubjectService } from '../modules/admin-subject/admin-subject.service';
+import { AdminSubjectRepository } from '../modules/admin-subject/admin-subject.repository';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { makeSubject } from './fixtures/admin.fixtures';
 

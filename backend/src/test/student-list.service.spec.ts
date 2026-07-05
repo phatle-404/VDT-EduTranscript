@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { StudentListService } from '../services/student-list.service';
-import { StudentListRepository } from '../repositories/student-list.repository';
-import { TeacherBookSharedRepository } from '../repositories/teacher-book-shared.repository';
-import { UserRepository } from '../repositories/user.repository';
-import { AddressRepository } from '../repositories/address.repository';
-import { TeacherContextService } from '../services/teacher-context.service';
+import { StudentListService } from '../modules/student-list/student-list.service';
+import { StudentListRepository } from '../modules/student-list/student-list.repository';
+import { TeacherBookSharedRepository } from '../modules/teacher-book/teacher-book-shared.repository';
+import { UserRepository } from '../modules/user/user.repository';
+import { AddressRepository } from '../modules/address/address.repository';
+import { TeacherContextService } from '../modules/teacher-book/teacher-context.service';
 import {
   NotFoundException,
   ForbiddenException,

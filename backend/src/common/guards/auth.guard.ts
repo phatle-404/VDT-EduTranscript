@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { AuthService } from '../../services/auth.service';
+import { AuthService } from '../../modules/auth/auth.service';
 import { IS_PUBLIC_KEY, ROLES_KEY } from '../constants';
 import type { JwtPayload } from '../utils/jwt.util';
 import { UserRole } from '../enums/index.enum';

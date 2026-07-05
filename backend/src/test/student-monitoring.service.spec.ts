@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { StudentMonitoringService } from '../services/student-monitoring.service';
-import { StudentMonitoringRepository } from '../repositories/student-monitoring.repository';
-import { TeacherContextService } from '../services/teacher-context.service';
+import { StudentMonitoringService } from '../modules/student-monitoring/student-monitoring.service';
+import { StudentMonitoringRepository } from '../modules/student-monitoring/student-monitoring.repository';
+import { TeacherContextService } from '../modules/teacher-book/teacher-context.service';
 import {
   NotFoundException,
   ForbiddenException,

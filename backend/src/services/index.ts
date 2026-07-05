@@ -1,29 +1,29 @@
-export * from './auth.service';
-export * from './user.service';
-export * from './media.service';
-export * from './address.service';
-export * from './gradebook.service';
-export * from './curriculum.service';
-export * from './teacher-context.service';
-export * from './student-list.service';
-export * from './student-monitoring.service';
-export * from './student-portal.service';
+export * from '../modules/auth/auth.service';
+export * from '../modules/user/user.service';
+export * from '../modules/media/media.service';
+export * from '../modules/address/address.service';
+export * from '../modules/gradebook/gradebook.service';
+export * from '../modules/curriculum/curriculum.service';
+export * from '../modules/teacher-book/teacher-context.service';
+export * from '../modules/student-list/student-list.service';
+export * from '../modules/student-monitoring/student-monitoring.service';
+export * from '../modules/student-portal/student-portal.service';
 
-import { AuthService } from './auth.service';
-import { UserService } from './user.service';
-import { MediaService } from './media.service';
-import { AddressService } from './address.service';
-import { GradebookService } from './gradebook.service';
-import { CurriculumService } from './curriculum.service';
+import { AuthService } from '../modules/auth/auth.service';
+import { UserService } from '../modules/user/user.service';
+import { MediaService } from '../modules/media/media.service';
+import { AddressService } from '../modules/address/address.service';
+import { GradebookService } from '../modules/gradebook/gradebook.service';
+import { CurriculumService } from '../modules/curriculum/curriculum.service';
 import { TeacherHelper } from '../common/helpers/teacher.helper';
-import { TeacherBookSharedRepository } from '../repositories/teacher-book-shared.repository';
-import { TeacherContextService } from './teacher-context.service';
-import { StudentListRepository } from '../repositories/student-list.repository';
-import { StudentListService } from './student-list.service';
-import { StudentMonitoringRepository } from '../repositories/student-monitoring.repository';
-import { StudentMonitoringService } from './student-monitoring.service';
-import { StudentPortalService } from './student-portal.service';
-import { StudentPortalRepository } from '../repositories/student-portal.repository';
+import { TeacherBookSharedRepository } from '../modules/teacher-book/teacher-book-shared.repository';
+import { TeacherContextService } from '../modules/teacher-book/teacher-context.service';
+import { StudentListRepository } from '../modules/student-list/student-list.repository';
+import { StudentListService } from '../modules/student-list/student-list.service';
+import { StudentMonitoringRepository } from '../modules/student-monitoring/student-monitoring.repository';
+import { StudentMonitoringService } from '../modules/student-monitoring/student-monitoring.service';
+import { StudentPortalService } from '../modules/student-portal/student-portal.service';
+import { StudentPortalRepository } from '../modules/student-portal/student-portal.repository';
 
 export const SERVICES = [
   AuthService,
@@ -43,11 +43,11 @@ export const SERVICES = [
   StudentPortalService,
 ];
 
-import { AdminUserService } from './admin-user.service';
-import { AdminSubjectService } from './admin-subject.service';
-import { AdminYearSubjectService } from './admin-year-subject.service';
-import { AdminClassService } from './admin-class.service';
-import { AdminAssignmentService } from './admin-assignment.service';
+import { AdminUserService } from '../modules/admin-user/admin-user.service';
+import { AdminSubjectService } from '../modules/admin-subject/admin-subject.service';
+import { AdminYearSubjectService } from '../modules/admin-year-subject/admin-year-subject.service';
+import { AdminClassService } from '../modules/admin-class/admin-class.service';
+import { AdminAssignmentService } from '../modules/admin-assignment/admin-assignment.service';
 
 export const ADMIN_SERVICES = [
   AdminUserService,

@@ -1,13 +1,13 @@
-import { AuthController } from './auth.controller';
-import { UserController } from './user.controller';
-import { TeacherBookController } from './teacher-book.controller';
-import { AddressController } from './address.controller';
-import { GradebookController } from './gradebook.controller';
-import { CurriculumController } from './curriculum.controller';
-import { StudentListController } from './student-list.controller';
-import { StudentMonitoringController } from './student-monitoring.controller';
+import { AuthController } from '../modules/auth/auth.controller';
+import { UserController } from '../modules/user/user.controller';
+import { TeacherBookController } from '../modules/teacher-book/teacher-book.controller';
+import { AddressController } from '../modules/address/address.controller';
+import { GradebookController } from '../modules/gradebook/gradebook.controller';
+import { CurriculumController } from '../modules/curriculum/curriculum.controller';
+import { StudentListController } from '../modules/student-list/student-list.controller';
+import { StudentMonitoringController } from '../modules/student-monitoring/student-monitoring.controller';
 
-import { StudentPortalController } from './student-portal.controller';
+import { StudentPortalController } from '../modules/student-portal/student-portal.controller';
 
 export const CONTROLLERS = [
   AuthController,
@@ -21,11 +21,11 @@ export const CONTROLLERS = [
   StudentPortalController,
 ];
 
-import { AdminUserController } from './admin-user.controller';
-import { AdminSubjectController } from './admin-subject.controller';
-import { AdminYearSubjectController } from './admin-year-subject.controller';
-import { AdminClassController } from './admin-class.controller';
-import { AdminAssignmentController } from './admin-assignment.controller';
+import { AdminUserController } from '../modules/admin-user/admin-user.controller';
+import { AdminSubjectController } from '../modules/admin-subject/admin-subject.controller';
+import { AdminYearSubjectController } from '../modules/admin-year-subject/admin-year-subject.controller';
+import { AdminClassController } from '../modules/admin-class/admin-class.controller';
+import { AdminAssignmentController } from '../modules/admin-assignment/admin-assignment.controller';
 
 export const ADMIN_CONTROLLERS = [
   AdminUserController,

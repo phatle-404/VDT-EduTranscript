@@ -6,7 +6,7 @@ import {
   parseEthnicityFromLabel,
   ETHNICITY_LABEL_MAP,
 } from '../../enums/index.enum';
-import { CreateStudentDto } from '../../../dtos/teacher-book.dto';
+import { CreateStudentDto } from '../../../modules/teacher-book/dto/teacher-book.dto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';

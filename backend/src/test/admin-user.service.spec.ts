@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminUserService } from '../services/admin-user.service';
-import { AdminUserRepository } from '../repositories/admin-user.repository';
-import { AdminClassRepository } from '../repositories/admin-class.repository';
+import { AdminUserService } from '../modules/admin-user/admin-user.service';
+import { AdminUserRepository } from '../modules/admin-user/admin-user.repository';
+import { AdminClassRepository } from '../modules/admin-class/admin-class.repository';
 import {
   BadRequestException,
   ConflictException,

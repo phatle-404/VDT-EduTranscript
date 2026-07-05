@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminAssignmentService } from '../services/admin-assignment.service';
-import { AdminAssignmentRepository } from '../repositories/admin-assignment.repository';
+import { AdminAssignmentService } from '../modules/admin-assignment/admin-assignment.service';
+import { AdminAssignmentRepository } from '../modules/admin-assignment/admin-assignment.repository';
 import {
   BadRequestException,
   ConflictException,

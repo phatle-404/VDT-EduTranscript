@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminYearSubjectService } from '../services/admin-year-subject.service';
-import { AdminYearSubjectRepository } from '../repositories/admin-year-subject.repository';
+import { AdminYearSubjectService } from '../modules/admin-year-subject/admin-year-subject.service';
+import { AdminYearSubjectRepository } from '../modules/admin-year-subject/admin-year-subject.repository';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   makeSubject,

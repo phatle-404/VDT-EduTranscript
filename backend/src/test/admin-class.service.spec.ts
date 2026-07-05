@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminClassService } from '../services/admin-class.service';
-import { AdminClassRepository } from '../repositories/admin-class.repository';
+import { AdminClassService } from '../modules/admin-class/admin-class.service';
+import { AdminClassRepository } from '../modules/admin-class/admin-class.repository';
 import { NotFoundException, ConflictException } from '@nestjs/common';
 import { makeClassWithYear, makeAssignment } from './fixtures/admin.fixtures';
 
