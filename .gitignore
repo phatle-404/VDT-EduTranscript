@@ -50,4 +50,10 @@ docker-jmeter-deployment.md
 # Environments
 .env
 .env.docker
-.env.local
+.env.local
+
+# JMeter
+jmeter.log
+jmeter/*.log
+jmeter/*.jtl
+jmeter/dashboard-report/

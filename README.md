@@ -25,6 +25,10 @@ Hệ thống được phát triển theo mô hình Client-Server chia tách rõ 
 - **DBMS**: PostgreSQL.
 - **ORM**: Prisma client (Hỗ trợ cấu hình schema trực quan, tự động tạo migrations).
 
+### 4. Containerization & Testing
+- **Containerization**: Docker & Docker Compose (Chuẩn hóa môi trường chạy).
+- **Performance Testing**: Apache JMeter (Đo tải và đánh giá hiệu năng hệ thống).
+
 ---
 
 ## 📁 Cấu trúc thư mục
@@ -86,14 +90,7 @@ Trước khi bắt đầu, hãy đảm bảo máy tính của bạn đã cài đ
    ```bash
    npm install
    ```
-3. Tạo file cấu hình môi trường `.env` dựa theo file mẫu và điền thông tin kết nối database của bạn:
-   ```env
-   DATABASE_URL="postgresql://username:password@localhost:5432/vdt_db?schema=public"
-   JWT_SECRET="your-super-secret-key"
-   JWT_EXPIRES_IN="8h"
-   COOKIE_SECRET="your-cookie-secret"
-   PORT=5000
-   ```
+3. Tạo file cấu hình môi trường `.env` trong thư mục `backend/` dựa theo file mẫu [backend/.env.example](backend/.env.example) và điều chỉnh các giá trị phù hợp với cấu hình database, cổng chạy và các khóa bí mật của bạn.
 4. Thực thi migrations để đồng bộ cấu trúc database từ Prisma vào PostgreSQL:
    ```bash
    npx prisma migrate dev --name init
@@ -124,35 +121,29 @@ Trước khi bắt đầu, hãy đảm bảo máy tính của bạn đã cài đ
 Để tránh xung đột cổng hoặc chạy trên các môi trường khác nhau, bạn có thể thay đổi port tùy ý:
 
 ### 1. Thay đổi cổng Backend
-- Mở file `backend/.env` và thay đổi giá trị của biến `PORT` (Ví dụ: chuyển sang `5000` hoặc `8080`).
+- Mở file `backend/.env` và thay đổi giá trị của biến `PORT` (Mặc định: `8080`).
 - Nếu thay đổi cổng backend, hãy cập nhật lại:
-  - Cổng gọi API tại `frontend/utils/axiosInstance.ts` ở dòng cấu hình `baseURL` (Ví dụ: `http://localhost:5000/api/v1`).
+  - Cổng gọi API tại `frontend/utils/axiosInstance.ts` ở dòng cấu hình `baseURL` (Ví dụ: `http://localhost:<PORT>/api/v1`).
 
 ### 2. Thay đổi cổng Frontend
-- Mặc định Next.js chạy trên cổng `3000`. Bạn có thể chỉ định cổng chạy tùy ý bằng cách thêm tham số `-p` hoặc `--port` trong câu lệnh chạy dev.
+- Mặc định ứng dụng chạy trên cổng `5173`. Bạn có thể chỉ định cổng chạy tùy ý bằng cách thay đổi cổng trong câu lệnh chạy dev.
 - Cập nhật file `frontend/package.json`:
   ```json
   "scripts": {
     "dev": "next dev --port 8000"
   }
   ```
-- Đồng thời, hãy cập nhật cổng frontend này trong cấu hình CORS của Backend tại `backend/src/main.ts` để tránh lỗi chặn kết nối chéo trang:
-  ```typescript
-  app.enableCors({
-    origin: 'http://localhost:8000', // Khớp với port mới của frontend
-    credentials: true,
-  });
-  ```
+- Đồng thời, hãy cập nhật cổng frontend mới này trong cấu hình CORS của Backend tại `backend/src/main.ts` hoặc qua biến môi trường `BACKEND_CORS_ORIGINS` để tránh lỗi chặn kết nối chéo trang (CORS).
 
 ---
 
 ## 🔗 Các địa chỉ URL sau khi chạy
 
-Sau khi ứng dụng đã khởi động thành công với cấu hình mặc định (Backend: `8080` / Frontend: `3000`), các đường dẫn truy cập bao gồm:
+Sau khi ứng dụng đã khởi động thành công với cấu hình mặc định (Backend: `8080` / Frontend: `5173`), các đường dẫn truy cập bao gồm:
 
 | Thành phần | URL mặc định | Mô tả |
 | :--- | :--- | :--- |
-| **Frontend Web App** | `http://localhost:3000` | Giao diện đăng nhập, sổ điểm và tổng kết học bạ |
+| **Frontend Web App** | `http://localhost:5173` | Giao diện đăng nhập, sổ điểm và tổng kết học bạ |
 | **API Gateway (Backend)** | `http://localhost:8080` | Điểm truy cập API gốc |
 | **Health Check API** | `http://localhost:8080/` | Kiểm tra trạng thái hoạt động của Backend (Trả về "Hello World") |
 | **Tài liệu API (Swagger)** | `http://localhost:8080/api/docs` | Swagger UI trực quan hóa danh sách các endpoints |
@@ -161,15 +152,20 @@ Sau khi ứng dụng đã khởi động thành công với cấu hình mặc đ
 
 ## 👥 Tài khoản Demo
 
-Hiện tại, hệ thống hỗ trợ 3 vai trò người dùng chính để mô phỏng quy trình học đường:
+Hệ thống hỗ trợ 3 vai trò người dùng chính với thông tin đăng nhập demo như sau:
 
-1. **Admin (Quản trị viên)**: Quyền cấu hình hệ thống, tạo tài khoản giáo viên và danh mục lớp học ban đầu.
-2. **Teacher (Giáo viên)**: Phân quyền chi tiết thành:
-   - *Giáo viên Chủ nhiệm (GVCN)*: Có quyền verify sổ điểm của lớp chủ nhiệm và tổng kết học lực học sinh.
-   - *Giáo viên Bộ môn (GVBM)*: Chỉ có quyền nhập và import điểm cho môn học được phân công.
-3. **Student (Học sinh)**: Quyền xem bảng điểm học tập trực tuyến cá nhân.
-
-> 📝 **Lưu ý**: Danh sách tài khoản demo cụ thể cùng mật khẩu sẽ được cập nhật/thêm sau qua database seed script hoặc công cụ quản trị dữ liệu.
+1. **Admin (Quản trị viên)**:
+   - Tài khoản: `adminTest`
+   - Mật khẩu: `admin123@`
+2. **Teacher (Giáo viên)**:
+   - Tài khoản: `teacherTest`
+   - Mật khẩu: `teacher123@`
+   - Phân quyền:
+     - *Giáo viên Chủ nhiệm (GVCN)*: Có quyền xác xác nhận (verify) sổ điểm của lớp chủ nhiệm và tổng kết học lực.
+     - *Giáo viên Bộ môn (GVBM)*: Chỉ có quyền nhập và import điểm cho môn học được phân công.
+3. **Student (Học sinh)**:
+   - Tài khoản: `studentTest`
+   - Mật khẩu: `student123@`
 
 ---
 
@@ -206,3 +202,39 @@ graph TD
 5. **Bước 5: Tổng kết kết quả và xuất học bạ**
    - Sau khi GVCN hoàn tất xác nhận tất cả các môn, hệ thống tự động tính toán Điểm trung bình học kỳ/năm học và đánh giá xếp loại học lực của học sinh (`StudentTermSummary`, `StudentYearSummary`).
    - Kết quả hiển thị trực quan cho học sinh/phụ huynh xem trực tuyến và hỗ trợ xuất file Excel bảng điểm tổng hợp của từng học sinh.
+
+---
+
+## 🐳 Triển khai nhanh bằng Docker Compose
+
+Dự án hỗ trợ đóng gói và chạy nhanh toàn bộ các dịch vụ (PostgreSQL, NestJS API Server, Next.js Web App) bằng Docker Compose.
+
+1. **Chuẩn bị file cấu hình**:
+   Tạo file `.env.docker` tại thư mục gốc dựa theo mẫu cấu hình các biến môi trường cần thiết.
+2. **Khởi chạy toàn bộ hệ thống**:
+   ```bash
+   docker-compose --env-file .env.docker up --build -d
+   ```
+3. **Truy cập các dịch vụ**:
+   - Frontend: `http://localhost:5173`
+   - Backend API: `http://localhost:8080`
+   - Database PostgreSQL: Cổng `4757` trên localhost
+
+---
+
+## 📊 Kiểm thử hiệu năng (JMeter Performance Testing)
+
+Thư mục [jmeter/](jmeter) cung cấp kịch bản kiểm thử tải hệ thống bằng Apache JMeter:
+
+- **Kịch bản test**: [edutranscript_test_plan.jmx](jmeter/edutranscript_test_plan.jmx) giả lập các luồng đăng nhập, lấy thông tin cá nhân và tải danh sách lớp học.
+- **Thực thi test**:
+  - Đảm bảo máy đã cài đặt Apache JMeter và cấu hình CLI sẵn sàng trong biến môi trường `PATH`.
+  - Trên Linux/macOS:
+    ```bash
+    ./jmeter/run-tests.sh
+    ```
+  - Trên Windows (PowerShell):
+    ```powershell
+    ./jmeter/run-tests.ps1
+    ```
+- **Kết quả**: Báo cáo dashboard dạng HTML trực quan được xuất tự động tại thư mục [jmeter/dashboard-report/index.html](jmeter/dashboard-report/index.html).
