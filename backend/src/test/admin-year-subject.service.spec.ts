@@ -21,6 +21,12 @@ describe('AdminYearSubjectService', () => {
     deleteYearSubject: jest.fn(),
     countSubjectAssignmentsByYearSubject: jest.fn(),
     countStudentGradesByYearSubject: jest.fn(),
+    findPreviousAcademicYear: jest.fn().mockResolvedValue(null),
+    findYearSubjectsByAcademicYearFull: jest.fn().mockResolvedValue([]),
+    getDeactivationBlockers: jest.fn().mockResolvedValue({
+      assignmentCounts: new Map(),
+      gradeCounts: new Map(),
+    }),
   };
 
   beforeEach(async () => {

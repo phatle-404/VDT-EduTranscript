@@ -1,17 +1,14 @@
-import { Injectable, ExecutionContext, Inject } from '@nestjs/common';
+import { Injectable, ExecutionContext } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class CustomThrottlerGuard extends ThrottlerGuard {
-  @Inject(ConfigService)
-  private readonly configService: ConfigService;
-
-  protected async shouldSkip(context: ExecutionContext): Promise<boolean> {
-    const disableThrottle = this.configService.get<string>('DISABLE_THROTTLE') === 'true';
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Nếu biến môi trường DISABLE_THROTTLE được set là true, bypass toàn bộ rate limiting
+    const disableThrottle = process.env.DISABLE_THROTTLE === 'true';
     if (disableThrottle) {
       return true;
     }
-    return super.shouldSkip(context);
+    return super.canActivate(context);
   }
 }

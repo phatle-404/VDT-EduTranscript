@@ -230,6 +230,22 @@ export class AdminClassService {
             teacher_id: subject.semester1_teacher_id,
             created_by_user_id: adminId,
           });
+        } else {
+          const result = await this.classRepo.deleteAssignmentSafe(
+            classId,
+            subject.subject_id,
+            sem1.id,
+          );
+          if (result.reason === 'APPROVED_GRADEBOOK') {
+            throw new ConflictException(
+              `Không thể xóa phân công HK1 môn ${subject.subject_id}: đã có sổ điểm được duyệt`,
+            );
+          }
+          if (result.reason === 'HAS_GRADES') {
+            throw new ConflictException(
+              `Không thể xóa phân công HK1 môn ${subject.subject_id}: đã có điểm`,
+            );
+          }
         }
       }
 
@@ -242,6 +258,22 @@ export class AdminClassService {
             teacher_id: subject.semester2_teacher_id,
             created_by_user_id: adminId,
           });
+        } else {
+          const result = await this.classRepo.deleteAssignmentSafe(
+            classId,
+            subject.subject_id,
+            sem2.id,
+          );
+          if (result.reason === 'APPROVED_GRADEBOOK') {
+            throw new ConflictException(
+              `Không thể xóa phân công HK2 môn ${subject.subject_id}: đã có sổ điểm được duyệt`,
+            );
+          }
+          if (result.reason === 'HAS_GRADES') {
+            throw new ConflictException(
+              `Không thể xóa phân công HK2 môn ${subject.subject_id}: đã có điểm`,
+            );
+          }
         }
       }
 

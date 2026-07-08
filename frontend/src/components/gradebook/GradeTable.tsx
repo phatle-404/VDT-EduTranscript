@@ -101,10 +101,10 @@ function ProofButton({
     <button
       type="button"
       onClick={() => onManageProofs(student, proofType)}
-      className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border transition-all duration-150 ${
+      className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border transition-all duration-150 cursor-pointer ${
         hasProof
           ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-          : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 animate-pulse"
+          : "bg-secondary/40 text-muted-foreground border-border hover:bg-secondary/80 hover:text-foreground"
       }`}
     >
       {hasProof ? (
@@ -116,8 +116,8 @@ function ProofButton({
         </>
       ) : (
         <>
-          <AlertCircle className="h-3 w-3 shrink-0 animate-bounce" />
-          <span>Thiếu MC {label}</span>
+          <UploadCloud className="h-3 w-3 shrink-0" />
+          <span>Thêm MC {label}</span>
         </>
       )}
     </button>

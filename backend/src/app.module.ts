@@ -14,6 +14,7 @@ import { SERVICES, ADMIN_SERVICES } from './services';
 import { REPOSITORIES, ADMIN_REPOSITORIES } from './repositories';
 
 import { AuthGuard } from './common/guards/auth.guard';
+import { CustomThrottlerGuard } from './common/guards/custom-throttler.guard';
 
 @Module({
   imports: [
@@ -49,10 +50,10 @@ import { AuthGuard } from './common/guards/auth.guard';
       provide: APP_GUARD,
       useClass: AuthGuard,
     },
-    // Đăng ký ThrottlerGuard — chạy SAU AuthGuard
+    // Đăng ký CustomThrottlerGuard — chạy SAU AuthGuard
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: CustomThrottlerGuard,
     },
   ],
 })

@@ -342,7 +342,6 @@ export function ClassSubjectTable({
                   </TableHead>
                 </TableRow>
                 <TableRow className="hover:bg-transparent border-b border-border">
-                  <TableHead className="w-[48px] text-center py-3" />
                   <TableHead className="w-[220px] text-[10px] font-extrabold text-foreground/80 uppercase tracking-wider py-3 text-center border-l border-border">
                     Học kỳ 1
                   </TableHead>

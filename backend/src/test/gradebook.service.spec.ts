@@ -62,6 +62,7 @@ describe('GradebookService', () => {
       },
       gradeDispute: {
         findFirst: jest.fn(),
+        update: jest.fn(),
       },
     },
     resetFrequentScoreSequence: jest.fn(),
@@ -71,6 +72,12 @@ describe('GradebookService', () => {
     updateStudentGradeTx: jest.fn(),
     upsertFrequentScoreTx: jest.fn(),
     deleteExcessFrequentScoresTx: jest.fn(),
+    get studentGrade() {
+      return this.prisma.studentGrade;
+    },
+    get gradeDispute() {
+      return this.prisma.gradeDispute;
+    },
   };
 
   const mockTeacherHelper = {
@@ -692,7 +699,7 @@ describe('GradebookService', () => {
         },
         semester: { name: SemesterName.SEMESTER_1, end_date: null },
       });
-      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+      mockGradebookRepository.upsertGradebookTx.mockResolvedValue({
         id: 100,
         status: GradebookStatus.DRAFT,
       });
@@ -743,7 +750,7 @@ describe('GradebookService', () => {
           frequent_score_count: 3,
         },
       });
-      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+      mockGradebookRepository.upsertGradebookTx.mockResolvedValue({
         id: 100,
         status: GradebookStatus.PENDING,
       });
@@ -776,7 +783,7 @@ describe('GradebookService', () => {
         teacher_id: 1,
         semester: { end_date: pastDate },
       });
-      mockGradebookRepository.upsertGradebook.mockResolvedValue({
+      mockGradebookRepository.upsertGradebookTx.mockResolvedValue({
         id: 100,
         status: GradebookStatus.DRAFT,
       });

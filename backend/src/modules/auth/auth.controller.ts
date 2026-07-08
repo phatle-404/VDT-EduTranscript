@@ -28,7 +28,9 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   // TODO: Đổi sang 'strict' khi frontend và backend cùng domain (production)
   sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
+  secure:
+    process.env.NODE_ENV === 'production' &&
+    process.env.DISABLE_THROTTLE !== 'true',
   maxAge: 8 * 60 * 60 * 1000, // 8 giờ (ms)
   path: '/',
 };

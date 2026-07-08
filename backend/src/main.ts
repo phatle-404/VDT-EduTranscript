@@ -32,20 +32,24 @@ async function bootstrap() {
   );
 
   // Set global API prefix
-  const apiV1Str = configService.get<string>('API_V1_STR') ?? '/api/v1';
-  app.setGlobalPrefix(apiV1Str);
+  const apiStr = configService.get<string>('API_STR') ?? '/api/v1';
+  app.setGlobalPrefix(apiStr);
 
   // Cookie parser — cần thiết để đọc HttpOnly cookie từ request
   app.use(cookieParser());
 
   // CORS — cho phép frontend gửi cookie cross-origin
+  const corsOrigins = configService.get<string>('BACKEND_CORS_ORIGINS');
+  const originOption = corsOrigins
+    ? corsOrigins.split(',').map((o) => o.trim())
+    : 'http://localhost:5173';
+
   app.enableCors({
-    origin:
-      configService.get<string>('BACKEND_CORS_ORIGINS') ??
-      'http://localhost:5173', // Vite frontend dev server
+    origin: originOption,
     credentials: true, // Bắt buộc để cookie được gửi kèm request
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Validation pipe toàn cục — áp dụng class-validator cho tất cả DTO

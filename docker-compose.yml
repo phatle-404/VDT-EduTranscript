@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
     ports:
-      - "4756:5432"
+      - "4757:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,20 +27,20 @@ services:
     restart: always
     environment:
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
-      PORT: 8080
-      NODE_ENV: production
+      PORT: ${PORT}
+      NODE_ENV: ${NODE_ENV:-production}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRES_IN: 1h
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
       COOKIE_SECRET: ${COOKIE_SECRET}
       CRYPTO_SECRET_KEY: ${CRYPTO_SECRET_KEY}
       BLIND_INDEX_SECRET_KEY: ${BLIND_INDEX_SECRET_KEY}
-      BACKEND_CORS_ORIGINS: http://localhost:3000,http://localhost:5173
-      API_V1_STR: /api/v1
+      BACKEND_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      API_STR: ${API_STR}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
-      CLOUDINARY_FOLDER: edutranscript
-      MAX_FILE_SIZE: 2097152
+      CLOUDINARY_FOLDER: ${CLOUDINARY_FOLDER}
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE}
       DISABLE_THROTTLE: ${DISABLE_THROTTLE}
 
     ports:

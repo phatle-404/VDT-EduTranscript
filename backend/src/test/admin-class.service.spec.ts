@@ -18,6 +18,8 @@ describe('AdminClassService', () => {
     upsertAssignment: jest.fn(),
     deleteAssignmentSafe: jest.fn(),
     findClassesByGradeLevel: jest.fn(),
+    findActiveClassSubjects: jest.fn().mockResolvedValue(new Map([[1, true]])),
+    upsertClassSubject: jest.fn().mockResolvedValue({}),
   };
 
   beforeEach(async () => {
@@ -142,6 +144,7 @@ describe('AdminClassService', () => {
       ]);
       mockRepo.findSemestersByAcademicYear.mockResolvedValue(twoSemesters);
       mockRepo.findAssignmentsForClass.mockResolvedValue([]);
+      mockRepo.findActiveClassSubjects.mockResolvedValueOnce(new Map([[1, false]]));
 
       const result = await service.getClassSubjects(1, { class_id: 1 });
 

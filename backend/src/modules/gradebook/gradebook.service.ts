@@ -931,21 +931,6 @@ export class GradebookService {
         continue;
       }
 
-      // Kiểm tra minh chứng Giữa kỳ
-      const hasMidtermProof = student.score_proofs.some(
-        (p) => p.proof_type === ProofType.MIDTERM,
-      );
-      // Kiểm tra minh chứng Cuối kỳ
-      const hasFinalProof = student.score_proofs.some(
-        (p) => p.proof_type === ProofType.FINAL,
-      );
-
-      if (!hasMidtermProof || !hasFinalProof) {
-        incompleteStudents.push(
-          `${student.full_name} (Thiếu minh chứng Giữa kỳ/Cuối kỳ)`,
-        );
-        continue;
-      }
 
       if (evaluationType === EvaluationType.SCORE) {
         for (const s of student.frequent_scores) {

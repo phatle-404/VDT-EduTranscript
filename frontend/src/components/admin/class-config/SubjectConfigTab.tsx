@@ -29,6 +29,7 @@ import { EvaluationType } from "@/enums/evaluation-type";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { UnsavedWarning } from "@/components/gradebook/UnsavedWarning";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type SubjectRow = YearSubjectItem & {
   _tempId?: string;
@@ -51,6 +52,7 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
   const [selectedKeys, setSelectedKeys] = React.useState<Set<string | number>>(
     new Set(),
   );
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = React.useState(false);
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [activeFilter, setActiveFilter] = React.useState<FilterTab>("ALL");
@@ -293,16 +295,8 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
     );
   };
 
-  const handleDeleteSelected = async () => {
+  const executeDeleteSelected = async () => {
     const keysArray = Array.from(selectedKeys);
-    if (keysArray.length === 0) return;
-
-    if (
-      !confirm(`Bạn có chắc chắn muốn xóa ${keysArray.length} môn học đã chọn?`)
-    ) {
-      return;
-    }
-
     const realIdsToDelete = keysArray.filter(
       (k) => typeof k === "number",
     ) as number[];
@@ -322,6 +316,12 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
     } catch {
       toast.error("Không thể xóa môn học.");
     }
+  };
+
+  const handleDeleteSelected = () => {
+    const keysArray = Array.from(selectedKeys);
+    if (keysArray.length === 0) return;
+    setIsConfirmDeleteOpen(true);
   };
 
   const handleSaveAll = async () => {
@@ -830,6 +830,16 @@ export function SubjectConfigTab({ academicYearId }: SubjectConfigTabProps) {
           )}
         </span>
       </div>
+      <ConfirmDialog
+        open={isConfirmDeleteOpen}
+        onOpenChange={setIsConfirmDeleteOpen}
+        title="Xác nhận xóa môn học"
+        description={`Bạn có chắc chắn muốn xóa ${selectedKeys.size} môn học đã chọn? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa"
+        cancelText="Hủy"
+        onConfirm={executeDeleteSelected}
+        variant="destructive"
+      />
     </div>
   );
 }

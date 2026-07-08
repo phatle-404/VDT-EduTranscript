@@ -58,6 +58,8 @@ import {
   ProofModal,
 } from "@/components/gradebook";
 import { Media } from "@/types/media";
+import { curriculumService } from "@/services/curriculum";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export default function GradebookPage() {
   const router = useRouter();
@@ -70,6 +72,19 @@ export default function GradebookPage() {
   const [originalData, setOriginalData] = React.useState<
     StudentGradeRow[] | null
   >(null);
+  const [academicYears, setAcademicYears] = React.useState<{ id: number; name: string }[]>([]);
+  const [confirmConfig, setConfirmConfig] = React.useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    onConfirm: () => void | Promise<void>;
+    variant?: "default" | "destructive";
+  }>({
+    open: false,
+    title: "",
+    description: "",
+    onConfirm: () => {},
+  });
 
   const realtimeSemester = React.useMemo(() => {
     const month = new Date().getMonth();
@@ -196,16 +211,6 @@ export default function GradebookPage() {
         return false;
       }
 
-      // Ràng buộc minh chứng bài thi định kỳ (Thông tư 09/2021/TT-BGDĐT)
-      const hasMidtermProof = student.score_proofs?.some(
-        (p) => p.proof_type === "MIDTERM",
-      );
-      const hasFinalProof = student.score_proofs?.some(
-        (p) => p.proof_type === "FINAL",
-      );
-      if (!hasMidtermProof || !hasFinalProof) {
-        return false;
-      }
 
       if (evaluation_type === EvaluationType.SCORE) {
         for (const s of student.frequent_scores) {
@@ -270,6 +275,22 @@ export default function GradebookPage() {
   }, [safePage, totalPages]);
 
   React.useEffect(() => {
+    let isMounted = true;
+    curriculumService.getAcademicYears()
+      .then((years) => {
+        if (isMounted) {
+          setAcademicYears(years);
+        }
+      })
+      .catch((err) => {
+        console.error("Error fetching academic years:", err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
     let cancelled = false;
     const loadAssignments = async () => {
       setIsLoadingAssignments(true);
@@ -291,6 +312,9 @@ export default function GradebookPage() {
             } else if (!selectedAssignmentId) {
               setSelectedAssignmentId(data[0].id);
             }
+          } else {
+            setSelectedAssignmentId(null);
+            setGradebookData(null);
           }
         }
       } catch {
@@ -460,41 +484,45 @@ export default function GradebookPage() {
     };
 
     if (isDirty) {
-      const confirmSaveSubmit = window.confirm(
-        "Bạn có một số thay đổi chưa lưu. Hệ thống sẽ tự động Lưu điểm và thực hiện Nộp điểm ngay. Tiếp tục?",
-      );
-      if (!confirmSaveSubmit) return;
-
-      setIsSaving(true);
-      const saveToast = toast.loading("Đang tự động lưu điểm...");
-      try {
-        await gradebookService.saveGradebook(
-          gradebookData.assignment_id,
-          gradebookData.students,
-        );
-        toast.success("Lưu điểm tự động thành công!", { id: saveToast });
-        setOriginalData(
-          gradebookData.students.map((s) => ({
-            ...s,
-            frequent_scores: [...s.frequent_scores],
-          })),
-        );
-        await performSubmit();
-      } catch (err) {
-        const error = err as { response?: { data?: { message?: string } } };
-        const errMsg =
-          error?.response?.data?.message ||
-          "Tự động lưu điểm thất bại. Vui lòng lưu thủ công.";
-        toast.error(errMsg, { id: saveToast });
-        setIsSaving(false);
-      }
+      setConfirmConfig({
+        open: true,
+        title: "Tự động lưu & nộp điểm",
+        description: "Bạn có một số thay đổi chưa lưu. Hệ thống sẽ tự động Lưu điểm và thực hiện Nộp điểm ngay. Tiếp tục?",
+        onConfirm: async () => {
+          setIsSaving(true);
+          const saveToast = toast.loading("Đang tự động lưu điểm...");
+          try {
+            await gradebookService.saveGradebook(
+              gradebookData.assignment_id,
+              gradebookData.students,
+            );
+            toast.success("Lưu điểm tự động thành công!", { id: saveToast });
+            setOriginalData(
+              gradebookData.students.map((s) => ({
+                ...s,
+                frequent_scores: [...s.frequent_scores],
+              })),
+            );
+            await performSubmit();
+          } catch (err) {
+            const error = err as { response?: { data?: { message?: string } } };
+            const errMsg =
+              error?.response?.data?.message ||
+              "Tự động lưu điểm thất bại. Vui lòng lưu thủ công.";
+            toast.error(errMsg, { id: saveToast });
+            setIsSaving(false);
+          }
+        }
+      });
     } else {
-      const confirmSubmit = window.confirm(
-        "Bạn có chắc chắn muốn nộp điểm? Sổ điểm sẽ bị khóa chỉnh sửa sau khi nộp.",
-      );
-      if (confirmSubmit) {
-        await performSubmit();
-      }
+      setConfirmConfig({
+        open: true,
+        title: "Xác nhận nộp điểm",
+        description: "Bạn có chắc chắn muốn nộp điểm? Sổ điểm sẽ bị khóa chỉnh sửa sau khi nộp.",
+        onConfirm: async () => {
+          await performSubmit();
+        }
+      });
     }
   }, [gradebookData, isDirty]);
 
@@ -539,15 +567,17 @@ export default function GradebookPage() {
               <SelectValue placeholder="Niên khoá" />
             </SelectTrigger>
             <SelectContent>
-              {assignments.length > 0
-                ? [
-                    ...new Set(assignments.map((a) => a.academic_year.name)),
-                  ].map((year) => (
-                    <SelectItem key={year} value={year} className="text-xs">
-                      {year}
-                    </SelectItem>
-                  ))
-                : null}
+              {academicYears.length > 0 ? (
+                academicYears.map((year) => (
+                  <SelectItem key={year.name} value={year.name} className="text-xs">
+                    {year.name}
+                  </SelectItem>
+                ))
+              ) : (
+                <SelectItem value={filters.academic_year} className="text-xs" disabled>
+                  {filters.academic_year}
+                </SelectItem>
+              )}
             </SelectContent>
           </Select>
         </div>
@@ -562,36 +592,54 @@ export default function GradebookPage() {
         </div>
       )}
 
-      {gradebookData?.submission_deadline && (
-        <div
-          className={cn(
-            "p-2.5 text-xs font-semibold rounded-sm border flex items-center justify-between gap-4",
-            gradebookData.status === GradebookStatus.PENDING ||
+      {gradebookData?.submission_deadline && (() => {
+        const isArchived = typeof gradebookData.days_remaining === "number" && gradebookData.days_remaining < -30;
+        const formattedDeadline = new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE);
+        
+        if (isArchived) {
+          const isSubmitted = gradebookData.status === GradebookStatus.PENDING || gradebookData.status === GradebookStatus.APPROVED;
+          return (
+            <div className="p-2.5 text-xs font-semibold rounded-sm border flex items-center justify-between gap-4 bg-neutral-50 border-neutral-200 text-neutral-600">
+              <span>
+                {isSubmitted
+                  ? `📁 Sổ điểm học kỳ đã được nộp/phê duyệt và lưu trữ lịch sử (Hạn chốt sổ: ${formattedDeadline}).`
+                  : `❄️ Học kỳ đã kết thúc. Sổ điểm này đã được đóng băng và lưu trữ lịch sử (Hạn chốt sổ: ${formattedDeadline}).`}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div
+            className={cn(
+              "p-2.5 text-xs font-semibold rounded-sm border flex items-center justify-between gap-4",
+              gradebookData.status === GradebookStatus.PENDING ||
+                gradebookData.status === GradebookStatus.APPROVED
+                ? "bg-neutral-50 border-neutral-200 text-neutral-600"
+                : gradebookData.days_remaining !== null &&
+                    gradebookData.days_remaining !== undefined &&
+                    gradebookData.days_remaining <= 0
+                  ? "bg-red-50 border-red-200 text-red-800"
+                  : gradebookData.can_submit
+                    ? "bg-amber-50 border-amber-200 text-amber-800"
+                    : "bg-neutral-50 border-neutral-200 text-neutral-500",
+            )}
+          >
+            <span>
+              {gradebookData.status === GradebookStatus.PENDING ||
               gradebookData.status === GradebookStatus.APPROVED
-              ? "bg-neutral-50 border-neutral-200 text-neutral-600"
-              : gradebookData.days_remaining !== null &&
-                  gradebookData.days_remaining !== undefined &&
-                  gradebookData.days_remaining <= 0
-                ? "bg-red-50 border-red-200 text-red-800"
-                : gradebookData.can_submit
-                  ? "bg-amber-50 border-amber-200 text-amber-800"
-                  : "bg-neutral-50 border-neutral-200 text-neutral-500",
-          )}
-        >
-          <span>
-            {gradebookData.status === GradebookStatus.PENDING ||
-            gradebookData.status === GradebookStatus.APPROVED
-              ? `Sổ điểm đã được nộp/phê duyệt. Hạn chốt sổ: ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)}`
-              : gradebookData.days_remaining !== null &&
-                  gradebookData.days_remaining !== undefined &&
-                  gradebookData.days_remaining <= 0
-                ? `Đã quá hạn nộp điểm học kỳ (Hạn cuối: ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)}). Sổ điểm đã được tự động khóa chỉnh sửa.`
-                : gradebookData.can_submit
-                  ? `Sổ điểm đang mở nộp học kỳ. Vui lòng nộp trước ngày ${new Date(gradebookData.submission_deadline).toLocaleDateString(DATE_LOCALE)} (Còn ${gradebookData.days_remaining} ngày).`
-                  : `Chưa đến thời hạn nộp điểm. Cửa sổ nộp điểm học kỳ sẽ mở trước ngày kết thúc học kỳ ${SUBMISSION_WINDOW_DAYS} ngày (Dự kiến mở từ: ${new Date(new Date(gradebookData.submission_deadline).getTime() - SUBMISSION_WINDOW_DAYS * MS_PER_DAY).toLocaleDateString(DATE_LOCALE)}).`}
-          </span>
-        </div>
-      )}
+                ? `Sổ điểm đã được nộp/phê duyệt. Hạn chốt sổ: ${formattedDeadline}`
+                : gradebookData.days_remaining !== null &&
+                    gradebookData.days_remaining !== undefined &&
+                    gradebookData.days_remaining <= 0
+                  ? `Đã quá hạn nộp điểm học kỳ (Hạn cuối: ${formattedDeadline}). Sổ điểm đã được tự động khóa chỉnh sửa.`
+                  : gradebookData.can_submit
+                    ? `Sổ điểm đang mở nộp học kỳ. Vui lòng nộp trước ngày ${formattedDeadline} (Còn ${gradebookData.days_remaining} ngày).`
+                    : `Chưa đến thời hạn nộp điểm. Cửa sổ nộp điểm học kỳ sẽ mở trước ngày kết thúc học kỳ ${SUBMISSION_WINDOW_DAYS} ngày (Dự kiến mở từ: ${new Date(new Date(gradebookData.submission_deadline).getTime() - SUBMISSION_WINDOW_DAYS * MS_PER_DAY).toLocaleDateString(DATE_LOCALE)}).`}
+            </span>
+          </div>
+        );
+      })()}
 
       <FilterBar
         assignments={assignments}
@@ -617,141 +665,159 @@ export default function GradebookPage() {
         }
       />
 
-      <Card className="rounded-sm border border-border bg-card shadow-none overflow-hidden animate-fade-in-up">
-        <SubjectTabs
-          assignments={assignments}
-          selectedAssignmentId={selectedAssignmentId}
-          onSelect={handleSubjectSelect}
-          isLoading={isLoadingAssignments}
-        />
-
-        <CardContent className="p-0">
-          <GradeTable
-            students={paginatedStudents}
-            frequentScoreCount={
-              gradebookData?.subject.frequent_score_count ??
-              DEFAULT_FREQUENT_SCORE_COUNT
-            }
-            onGradesChange={handleGradesChange}
-            isLoading={isLoadingGradebook}
-            evaluationType={
-              gradebookData?.subject.evaluation_type ?? EvaluationType.SCORE
-            }
-            isLocked={
-              gradebookData?.status === GradebookStatus.PENDING ||
-              gradebookData?.status === GradebookStatus.APPROVED ||
-              (gradebookData?.days_remaining !== null &&
-                gradebookData?.days_remaining !== undefined &&
-                gradebookData.days_remaining <= 0)
-            }
-            onManageProofs={handleManageProofs}
+      {!isLoadingAssignments && assignments.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-card border border-border rounded-sm space-y-4 animate-fade-in">
+          <div className="p-4 bg-muted/60 text-muted-foreground rounded-full">
+            <span className="text-3xl">📚</span>
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-foreground">
+              Không tìm thấy phân công giảng dạy
+            </h3>
+            <p className="text-xs text-muted-foreground max-w-sm leading-relaxed">
+              Bạn chưa được phân công giảng dạy môn học nào trong niên khóa{" "}
+              <span className="font-semibold text-foreground">{filters.academic_year}</span>.
+              Vui lòng liên hệ với Quản trị viên (Admin) để cấu hình lớp dạy.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <Card className="rounded-sm border border-border bg-card shadow-none overflow-hidden animate-fade-in-up">
+          <SubjectTabs
+            assignments={assignments}
+            selectedAssignmentId={selectedAssignmentId}
+            onSelect={handleSubjectSelect}
+            isLoading={isLoadingAssignments}
           />
 
-          {!isLoadingGradebook && gradebookData && (
-            <div className="flex items-center justify-between px-4 py-3.5 border-t border-border bg-card flex-wrap gap-3">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                <span>
-                  Hiển thị{" "}
-                  <span className="font-semibold text-foreground font-mono">
-                    {totalStudents === 0 ? 0 : startIdx + 1}
-                  </span>
-                  {" – "}
-                  <span className="font-semibold text-foreground font-mono">
-                    {endIdx}
-                  </span>
-                  {" / "}
-                  <span className="font-semibold text-foreground font-mono">
-                    {totalStudents}
-                  </span>
-                  {" học sinh"}
-                </span>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(v) => {
-                    if (v) {
-                      setPageSize(Number(v));
-                      setCurrentPage(1);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-16 rounded-sm border-border bg-background hover:bg-secondary h-7 text-xs font-semibold focus:ring-1 focus:ring-ring/50 transition-all cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PAGE_SIZE_OPTIONS.map((n) => (
-                      <SelectItem key={n} value={String(n)} className="text-xs">
-                        {n}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span>dòng / trang</span>
-              </div>
+          <CardContent className="p-0">
+            <GradeTable
+              students={paginatedStudents}
+              frequentScoreCount={
+                gradebookData?.subject.frequent_score_count ??
+                DEFAULT_FREQUENT_SCORE_COUNT
+              }
+              onGradesChange={handleGradesChange}
+              isLoading={isLoadingGradebook}
+              evaluationType={
+                gradebookData?.subject.evaluation_type ?? EvaluationType.SCORE
+              }
+              isLocked={
+                gradebookData?.status === GradebookStatus.PENDING ||
+                gradebookData?.status === GradebookStatus.APPROVED ||
+                (gradebookData?.days_remaining !== null &&
+                  gradebookData?.days_remaining !== undefined &&
+                  gradebookData.days_remaining <= 0)
+              }
+              onManageProofs={handleManageProofs}
+            />
 
-              <Pagination className="w-auto mx-0 justify-end">
-                <PaginationContent className="gap-1">
-                  <PaginationItem>
-                    <PaginationPrevious
-                      text="Trước"
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (safePage > 1) setCurrentPage(safePage - 1);
-                      }}
-                      className={cn(
-                        "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
-                        safePage === 1 ? "pointer-events-none opacity-40" : "",
-                      )}
-                    />
-                  </PaginationItem>
-                  {pageRange.map((page, i) =>
-                    page === "ellipsis" ? (
-                      <PaginationItem key={`ellipsis-${i}`}>
-                        <PaginationEllipsis />
-                      </PaginationItem>
-                    ) : (
-                      <PaginationItem key={page}>
-                        <PaginationLink
-                          href="#"
-                          isActive={page === safePage}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setCurrentPage(page as number);
-                          }}
-                          className={cn(
-                            "rounded-sm w-8 h-8 text-xs font-bold font-mono border active:scale-[0.95] transition-all cursor-pointer",
-                            page === safePage
-                              ? "bg-primary text-primary-foreground border-primary font-bold"
-                              : "border-border bg-card hover:bg-secondary text-foreground",
-                          )}
-                        >
-                          {page}
-                        </PaginationLink>
-                      </PaginationItem>
-                    ),
-                  )}
-                  <PaginationItem>
-                    <PaginationNext
-                      text="Sau"
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (safePage < totalPages) setCurrentPage(safePage + 1);
-                      }}
-                      className={cn(
-                        "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
-                        safePage === totalPages
-                          ? "pointer-events-none opacity-40"
-                          : "",
-                      )}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            {!isLoadingGradebook && gradebookData && (
+              <div className="flex items-center justify-between px-4 py-3.5 border-t border-border bg-card flex-wrap gap-3">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                  <span>
+                    Hiển thị{" "}
+                    <span className="font-semibold text-foreground font-mono">
+                      {totalStudents === 0 ? 0 : startIdx + 1}
+                    </span>
+                    {" – "}
+                    <span className="font-semibold text-foreground font-mono">
+                      {endIdx}
+                    </span>
+                    {" / "}
+                    <span className="font-semibold text-foreground font-mono">
+                      {totalStudents}
+                    </span>
+                    {" học sinh"}
+                  </span>
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(v) => {
+                      if (v) {
+                        setPageSize(Number(v));
+                        setCurrentPage(1);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="w-16 rounded-sm border-border bg-background hover:bg-secondary h-7 text-xs font-semibold focus:ring-1 focus:ring-ring/50 transition-all cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAGE_SIZE_OPTIONS.map((n) => (
+                        <SelectItem key={n} value={String(n)} className="text-xs">
+                          {n}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span>dòng / trang</span>
+                </div>
+
+                <Pagination className="w-auto mx-0 justify-end">
+                  <PaginationContent className="gap-1">
+                    <PaginationItem>
+                      <PaginationPrevious
+                        text="Trước"
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          if (safePage > 1) setCurrentPage(safePage - 1);
+                        }}
+                        className={cn(
+                          "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
+                          safePage === 1 ? "pointer-events-none opacity-40" : "",
+                        )}
+                      />
+                    </PaginationItem>
+                    {pageRange.map((page, i) =>
+                      page === "ellipsis" ? (
+                        <PaginationItem key={`ellipsis-${i}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={page}>
+                          <PaginationLink
+                            href="#"
+                            isActive={page === safePage}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setCurrentPage(page as number);
+                            }}
+                            className={cn(
+                              "rounded-sm w-8 h-8 text-xs font-bold font-mono border active:scale-[0.95] transition-all cursor-pointer",
+                              page === safePage
+                                ? "bg-primary text-primary-foreground border-primary font-bold"
+                                : "border-border bg-card hover:bg-secondary text-foreground",
+                            )}
+                          >
+                            {page}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ),
+                    )}
+                    <PaginationItem>
+                      <PaginationNext
+                        text="Sau"
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          if (safePage < totalPages) setCurrentPage(safePage + 1);
+                        }}
+                        className={cn(
+                          "rounded-sm text-xs font-semibold px-2.5 h-8 border border-border bg-card hover:bg-secondary active:scale-[0.98] transition-all cursor-pointer",
+                          safePage === totalPages
+                            ? "pointer-events-none opacity-40"
+                            : "",
+                        )}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <ExportDialog
         open={exportOpen}
@@ -787,6 +853,15 @@ export default function GradebookPage() {
             gradebookData.days_remaining <= 0)
         }
         onProofsUpdated={handleProofsUpdated}
+      />
+
+      <ConfirmDialog
+        open={confirmConfig.open}
+        onOpenChange={(open) => setConfirmConfig((prev) => ({ ...prev, open }))}
+        title={confirmConfig.title}
+        description={confirmConfig.description}
+        onConfirm={confirmConfig.onConfirm}
+        variant={confirmConfig.variant}
       />
     </div>
   );

@@ -30,6 +30,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface ProofModalProps {
   open: boolean;
@@ -55,6 +56,7 @@ export function ProofModal({
   const [isUploading, setIsUploading] = React.useState(false);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
   const [previewFile, setPreviewFile] = React.useState<Media | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState<number | null>(null);
   const [rotateAngle, setRotateAngle] = React.useState(0);
   const [zoomScale, setZoomScale] = React.useState(1);
   const [panOffset, setPanOffset] = React.useState({ x: 0, y: 0 });
@@ -253,14 +255,8 @@ export function ProofModal({
     }
   };
 
-  const handleDelete = async (mediaId: number) => {
-    if (isLocked) {
-      toast.error("Bảng điểm đã khóa, không thể xóa minh chứng");
-      return;
-    }
-    if (!window.confirm("Bạn có chắc chắn muốn xóa file minh chứng này?"))
-      return;
-
+  const executeDelete = async (mediaId: number) => {
+    if (!student) return;
     try {
       await gradebookService.deleteScoreProof(
         assignmentId,
@@ -282,6 +278,14 @@ export function ProofModal({
         axiosError.response?.data?.message || "Lỗi khi xóa minh chứng",
       );
     }
+  };
+
+  const handleDelete = (mediaId: number) => {
+    if (isLocked) {
+      toast.error("Bảng điểm đã khóa, không thể xóa minh chứng");
+      return;
+    }
+    setConfirmDeleteId(mediaId);
   };
 
   const handleRotate = () => {
@@ -820,6 +824,22 @@ export function ProofModal({
           </Button>
         </div>
       </DialogContent>
+      <ConfirmDialog
+        open={confirmDeleteId !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteId(null);
+        }}
+        title="Xác nhận xóa minh chứng"
+        description="Bạn có chắc chắn muốn xóa file minh chứng này? Hành động này không thể hoàn tác."
+        confirmText="Xóa"
+        cancelText="Hủy"
+        onConfirm={async () => {
+          if (confirmDeleteId !== null) {
+            await executeDelete(confirmDeleteId);
+          }
+        }}
+        variant="destructive"
+      />
     </Dialog>
   );
 }
